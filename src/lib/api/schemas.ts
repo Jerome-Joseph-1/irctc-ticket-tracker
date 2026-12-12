@@ -21,10 +21,13 @@ const traveller = z.strictObject({
   currentStatus: seatStatus.optional(),
 });
 
+const kind = z.string().regex(/^[a-z0-9]+(\.[a-z0-9-]+)*$/).max(64);
+const serviceNumber = z.string().regex(/^[A-Za-z0-9-]{1,12}$/);
+
 export const bookingInput = z.object({
-  kind: z.string().regex(/^[a-z0-9]+(\.[a-z0-9-]+)*$/).max(64),
+  kind,
   travelDate: z.iso.date().nullish(),
-  serviceNumber: z.string().regex(/^[A-Za-z0-9-]{1,12}$/).nullish(),
+  serviceNumber: serviceNumber.nullish(),
   serviceName: z.string().max(80).nullish(),
   reference: z.string().max(32).nullish(),
   origin: place.nullish(),
@@ -53,3 +56,12 @@ export const documentUploadRequest = z.strictObject({
 export const documentCompleteRequest = z.strictObject({ sha256 }) satisfies z.ZodType<S["DocumentCompleteRequest"]>;
 
 export type Booking = S["Booking"];
+
+export const scheduleLookup = z.strictObject({
+  kind,
+  services: z.array(z.strictObject({ serviceNumber, etag: z.string().max(64).optional() })).min(1).max(50),
+}) satisfies z.ZodType<S["ScheduleLookup"]>;
+
+export type ScheduleLookup = z.infer<typeof scheduleLookup>;
+export type Schedule = S["Schedule"];
+export type ScheduleLookupResult = S["ScheduleLookupResult"];

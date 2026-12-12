@@ -7,7 +7,7 @@ import { db, getMeta } from "@/lib/client/db";
 import { sizeLabel } from "@/lib/client/format";
 import { useSyncStatus } from "@/lib/client/hooks";
 import { type User, signOut } from "@/lib/client/session";
-import { downloadAgain, requestSync } from "@/lib/client/sync";
+import { downloadAgain, requestSync, updateSchedules } from "@/lib/client/sync";
 import { ActionButton, Card, Confirm, Icon, SectionTitle, Spinner, paths } from "./ui";
 
 /** "Just now", "2 min ago", "3 h ago", "10 Dec". */
@@ -52,6 +52,8 @@ export function Settings({ user, onSignedOut }: { user: User; onSignedOut: () =>
       pending: await db.outbox.count(),
       files: files.length,
       bytes: files.reduce((sum, f) => sum + f.blob.size, 0),
+      timetables: await db.schedules.count(),
+      timetablesCheckedAt: await getMeta<number>("schedulesCheckedAt"),
     };
   });
   const initials = user.name
@@ -103,11 +105,27 @@ export function Settings({ user, onSignedOut }: { user: User; onSignedOut: () =>
           <Card className="px-4">
             <div className={row}>
               <span className="flex-1 text-[17px]">Tickets saved offline</span>
-              <span className="text-[17px] text-secondary">{info ? `${info.files} PDF${info.files === 1 ? "" : "s"} · ${sizeLabel(info.bytes)}` : ""}</span>
+              <span className="text-[17px] text-secondary">{info ? (info.files ? `${info.files} PDF${info.files === 1 ? "" : "s"} · ${sizeLabel(info.bytes)}` : "None") : ""}</span>
             </div>
             <ActionRow label="Download upcoming tickets again" onRun={downloadAgain} />
           </Card>
           <span className="px-4 text-[13px] text-secondary">Use this if a ticket looks wrong or won&apos;t open.</span>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <SectionTitle>Timetables</SectionTitle>
+          <Card className="px-4">
+            <div className={row}>
+              <span className="flex-1 text-[17px]">Trains saved offline</span>
+              <span className="text-[17px] text-secondary">{info ? info.timetables : ""}</span>
+            </div>
+            <div className={row}>
+              <span className="flex-1 text-[17px]">Last checked</span>
+              <span className="text-[17px] text-secondary">{info?.timetablesCheckedAt ? ago(new Date(info.timetablesCheckedAt).toISOString()) : "Never"}</span>
+            </div>
+            <ActionRow label="Update timetables" onRun={updateSchedules} />
+          </Card>
+          <span className="px-4 text-[13px] text-secondary">Timetables of your upcoming trains are checked once a day.</span>
         </div>
 
         <div className="flex flex-col gap-2">

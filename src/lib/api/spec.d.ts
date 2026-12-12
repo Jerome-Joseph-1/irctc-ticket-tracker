@@ -174,73 +174,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/timetables/{kind}/changes": {
+    "/schedules/lookup": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                kind: components["parameters"]["KindPath"];
-            };
+            path?: never;
             cookie?: never;
         };
-        /**
-         * Timetable changes since the device's version, in one call
-         * @description With no `since`, or when `since` is older than the server keeps changes, the response has
-         *     `snapshot` and no changes: download the snapshot, then call again with its version.
-         *     Otherwise it lists every service changed after `since`.
-         */
-        get: operations["getTimetableChanges"];
+        get?: never;
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/timetables/{kind}/snapshots/{version}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: components["parameters"]["KindPath"];
-                version: number;
-            };
-            cookie?: never;
-        };
         /**
-         * A whole timetable (public, cached forever)
-         * @description Public data, so no sign-in is needed. Sent gzip-compressed with
-         *     `Cache-Control: public, max-age=31536000, immutable`, so a CDN serves repeat downloads.
+         * Timetables of several services, in one call
+         * @description The device sends the services on its bookings with the `etag` of each timetable it already
+         *     has. The response holds only new or changed timetables. A service the source does not know,
+         *     or cannot answer for now, is listed in `missing`; ask again later.
+         *     Timetables are shared by all users and refreshed from the upstream source at most once a day.
          */
-        get: operations["getTimetableSnapshot"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/timetables/{kind}/services/{serviceNumber}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: components["parameters"]["KindPath"];
-                serviceNumber: components["schemas"]["ServiceNumber"];
-            };
-            cookie?: never;
-        };
-        /**
-         * One service, fetched from upstream if the timetable lacks it
-         * @description Used when a user adds a train the device's timetable does not have. A service fetched from
-         *     upstream is stored, bumps the timetable version, and reaches other devices through
-         *     `changes`.
-         */
-        get: operations["getService"];
-        put?: never;
-        post?: never;
+        post: operations["lookupSchedules"];
         delete?: never;
         options?: never;
         head?: never;
@@ -421,31 +371,26 @@ export interface components {
         Schedule: {
             kind: components["schemas"]["Kind"];
             serviceNumber: components["schemas"]["ServiceNumber"];
+            /** @description Changes whenever the timetable changes */
+            etag: string;
             serviceName?: string;
             /** @description Days the service leaves its origin */
             runsOn?: ("MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN")[];
             stops: components["schemas"]["StopTime"][];
-            /** Format: date */
-            validFrom?: string | null;
             /** Format: date-time */
             fetchedAt: string;
         };
-        TimetableChanges: {
+        ScheduleLookup: {
             kind: components["schemas"]["Kind"];
-            /** @description The version the device has after applying this response */
-            version: number;
-            snapshot?: {
-                version: number;
-                /** Format: uri-reference */
-                url: string;
-            } | null;
-            changed: components["schemas"]["Schedule"][];
-            removed: components["schemas"]["ServiceNumber"][];
+            services: {
+                serviceNumber: components["schemas"]["ServiceNumber"];
+                /** @description The `etag` of the timetable the device has, if any */
+                etag?: string;
+            }[];
         };
-        TimetableSnapshot: {
-            kind: components["schemas"]["Kind"];
-            version: number;
-            services: components["schemas"]["Schedule"][];
+        ScheduleLookupResult: {
+            schedules: components["schemas"]["Schedule"][];
+            missing: components["schemas"]["ServiceNumber"][];
         };
         /** @description RFC 9457 problem details */
         Problem: {
@@ -497,7 +442,6 @@ export interface components {
         };
     };
     parameters: {
-        KindPath: components["schemas"]["Kind"];
         BookingId: string;
         IfMatch: string;
     };
@@ -915,91 +859,31 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    getTimetableChanges: {
+    lookupSchedules: {
         parameters: {
-            query?: {
-                since?: number;
-            };
+            query?: never;
             header?: never;
-            path: {
-                kind: components["parameters"]["KindPath"];
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleLookup"];
+            };
+        };
         responses: {
-            /** @description Changes, or a snapshot to download */
+            /** @description New or changed timetables, and the services without one */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TimetableChanges"];
+                    "application/json": components["schemas"]["ScheduleLookupResult"];
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
-        };
-    };
-    getTimetableSnapshot: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: components["parameters"]["KindPath"];
-                version: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The timetable at this version */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimetableSnapshot"];
-                };
-            };
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getService: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: components["parameters"]["KindPath"];
-                serviceNumber: components["schemas"]["ServiceNumber"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The service */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Schedule"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            /** @description The upstream source is down */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
         };
     };
 }

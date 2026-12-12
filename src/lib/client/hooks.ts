@@ -16,3 +16,7 @@ export const useHasFile = (sha: string | undefined) =>
   useLiveQuery(async () => Boolean(sha && (await db.files.get(sha))), [sha]);
 
 export const useSyncStatus = () => useSyncExternalStore(syncStatus.subscribe, syncStatus.get, () => "idle" as const);
+
+/** The timetable kept on this device for a booking's service, if any. */
+export const useSchedule = (kind: string, serviceNumber: string | null | undefined) =>
+  useLiveQuery(async () => (serviceNumber ? (await db.schedules.get([kind, serviceNumber])) ?? null : null), [kind, serviceNumber]);

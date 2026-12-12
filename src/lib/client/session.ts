@@ -28,7 +28,7 @@ export async function checkUser(): Promise<User | null> {
 }
 
 async function wipeDevice() {
-  await Promise.all([db.bookings, db.outbox, db.files, db.meta].map((table) => table.clear()));
+  await Promise.all([db.bookings, db.outbox, db.files, db.meta, db.schedules].map((table) => table.clear()));
 }
 
 export async function signOut() {

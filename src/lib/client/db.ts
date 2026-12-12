@@ -1,5 +1,5 @@
-import Dexie, { type EntityTable } from "dexie";
-import type { Booking, BookingInput } from "@/lib/api/schemas";
+import Dexie, { type EntityTable, type Table } from "dexie";
+import type { Booking, BookingInput, Schedule } from "@/lib/api/schemas";
 
 /** Changed fields of a booking. `null` clears a field. */
 export type Patch = Omit<BookingInput, "kind">;
@@ -26,7 +26,8 @@ export interface StoredFile {
 }
 
 export interface Meta {
-  key: "cursor" | "user" | "lastSyncedAt";
+  /** `schedulesCheckedAt`: last daily timetable check. `schedulesMissing`: `kind:number` the source lacked then. */
+  key: "cursor" | "user" | "lastSyncedAt" | "schedulesCheckedAt" | "schedulesMissing";
   value: unknown;
 }
 
@@ -35,6 +36,7 @@ export const db = new Dexie("tickets") as Dexie & {
   outbox: EntityTable<Op, "seq">;
   files: EntityTable<StoredFile, "sha256">;
   meta: EntityTable<Meta, "key">;
+  schedules: Table<Schedule, [string, string]>;
 };
 
 db.version(1).stores({
@@ -43,6 +45,8 @@ db.version(1).stores({
   files: "sha256, bookingId",
   meta: "key",
 });
+
+db.version(2).stores({ schedules: "[kind+serviceNumber]" });
 
 export async function getMeta<T>(key: Meta["key"]) {
   return (await db.meta.get(key))?.value as T | undefined;

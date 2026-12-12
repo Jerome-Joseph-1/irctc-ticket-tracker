@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ticket Tracker API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Backend for an offline-first PWA that stores travel tickets (PDFs), their details, and cached
     timetables. Indian Railways (IRCTC) is the first provider. Other providers (other railways,
@@ -14,7 +14,8 @@ info:
     - **Offline first.** The client generates booking ids (UUID v4). Every write is idempotent and
       safe to retry.
     - **Few calls.** `GET /sync` returns all changes since a cursor in one call.
-      `GET /timetables/{kind}/changes` returns every timetable change since a version in one call.
+      `POST /schedules/lookup` returns the timetables of many services in one call, only those
+      the device lacks or has an older copy of.
     - **Documents bypass the API.** PDFs are uploaded to and downloaded from object storage with
       short-lived presigned URLs, issued only to the owner.
     - **Retention.** `localPurgeOn` = travel date + 7 days (Asia/Kolkata calendar date). The device
@@ -43,7 +44,7 @@ tags:
   - name: Documents
     description: Ticket PDFs in object storage
   - name: Timetables
-    description: Whole timetables kept on the device, updated by version
+    description: Timetables of the services on the user's bookings, kept on the device
 
 paths:
   /me:
@@ -464,102 +465,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/Booking'
 
-  /timetables/{kind}/changes:
-    parameters:
-      - $ref: '#/components/parameters/KindPath'
-    get:
+  /schedules/lookup:
+    post:
       tags: [Timetables]
-      operationId: getTimetableChanges
-      summary: Timetable changes since the device's version, in one call
+      operationId: lookupSchedules
+      summary: Timetables of several services, in one call
       description: |
-        With no `since`, or when `since` is older than the server keeps changes, the response has
-        `snapshot` and no changes: download the snapshot, then call again with its version.
-        Otherwise it lists every service changed after `since`.
-      parameters:
-        - name: since
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 0
+        The device sends the services on its bookings with the `etag` of each timetable it already
+        has. The response holds only new or changed timetables. A service the source does not know,
+        or cannot answer for now, is listed in `missing`; ask again later.
+        Timetables are shared by all users and refreshed from the upstream source at most once a day.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleLookup'
       responses:
         '200':
-          description: Changes, or a snapshot to download
+          description: New or changed timetables, and the services without one
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TimetableChanges'
+                $ref: '#/components/schemas/ScheduleLookupResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  /timetables/{kind}/snapshots/{version}:
-    parameters:
-      - $ref: '#/components/parameters/KindPath'
-      - name: version
-        in: path
-        required: true
-        schema:
-          type: integer
-          minimum: 1
-    get:
-      tags: [Timetables]
-      operationId: getTimetableSnapshot
-      summary: A whole timetable (public, cached forever)
-      description: |
-        Public data, so no sign-in is needed. Sent gzip-compressed with
-        `Cache-Control: public, max-age=31536000, immutable`, so a CDN serves repeat downloads.
-      security: []
-      responses:
-        '200':
-          description: The timetable at this version
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TimetableSnapshot'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  /timetables/{kind}/services/{serviceNumber}:
-    parameters:
-      - $ref: '#/components/parameters/KindPath'
-      - name: serviceNumber
-        in: path
-        required: true
-        schema:
-          $ref: '#/components/schemas/ServiceNumber'
-    get:
-      tags: [Timetables]
-      operationId: getService
-      summary: One service, fetched from upstream if the timetable lacks it
-      description: |
-        Used when a user adds a train the device's timetable does not have. A service fetched from
-        upstream is stored, bumps the timetable version, and reaches other devices through
-        `changes`.
-      responses:
-        '200':
-          description: The service
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Schedule'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '503':
-          description: The upstream source is down
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
 
 components:
   securitySchemes:
@@ -574,12 +508,6 @@ components:
       description: Better Auth session token, for the native shells
 
   parameters:
-    KindPath:
-      name: kind
-      in: path
-      required: true
-      schema:
-        $ref: '#/components/schemas/Kind'
     BookingId:
       name: bookingId
       in: path
@@ -978,12 +906,15 @@ components:
 
     Schedule:
       type: object
-      required: [kind, serviceNumber, stops, fetchedAt]
+      required: [kind, serviceNumber, etag, stops, fetchedAt]
       properties:
         kind:
           $ref: '#/components/schemas/Kind'
         serviceNumber:
           $ref: '#/components/schemas/ServiceNumber'
+        etag:
+          type: string
+          description: Changes whenever the timetable changes
         serviceName:
           type: string
         runsOn:
@@ -999,57 +930,43 @@ components:
           minItems: 2
           items:
             $ref: '#/components/schemas/StopTime'
-        validFrom:
-          type: string
-          format: date
-          nullable: true
         fetchedAt:
           type: string
           format: date-time
 
-    TimetableChanges:
+    ScheduleLookup:
       type: object
-      required: [kind, version, changed, removed]
+      required: [kind, services]
       properties:
         kind:
           $ref: '#/components/schemas/Kind'
-        version:
-          type: integer
-          minimum: 0
-          description: The version the device has after applying this response
-        snapshot:
-          type: object
-          nullable: true
-          required: [version, url]
-          properties:
-            version:
-              type: integer
-              minimum: 1
-            url:
-              type: string
-              format: uri-reference
-        changed:
+        services:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [serviceNumber]
+            properties:
+              serviceNumber:
+                $ref: '#/components/schemas/ServiceNumber'
+              etag:
+                type: string
+                description: The `etag` of the timetable the device has, if any
+                maxLength: 64
+
+    ScheduleLookupResult:
+      type: object
+      required: [schedules, missing]
+      properties:
+        schedules:
           type: array
           items:
             $ref: '#/components/schemas/Schedule'
-        removed:
+        missing:
           type: array
           items:
             $ref: '#/components/schemas/ServiceNumber'
-
-    TimetableSnapshot:
-      type: object
-      required: [kind, version, services]
-      properties:
-        kind:
-          $ref: '#/components/schemas/Kind'
-        version:
-          type: integer
-          minimum: 1
-        services:
-          type: array
-          items:
-            $ref: '#/components/schemas/Schedule'
 
     Problem:
       type: object

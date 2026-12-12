@@ -8,6 +8,7 @@ import { dayLabel, isConfirmed, personName, placeName, pnrLabel, routeLabel, sea
 import { useBooking, useHasFile } from "@/lib/client/hooks";
 import { openPdf } from "@/lib/client/platform";
 import { plusDays } from "@/lib/dates";
+import { Schedule } from "./schedule";
 import { BigButton, Card, Icon, paths } from "./ui";
 
 function Field({ label, value, big, sub }: { label: string; value: string; big?: boolean; sub?: string }) {
@@ -99,6 +100,8 @@ export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "c
             {!isConfirmed(booking) && <span className="px-1 text-[13px] text-secondary">Status as printed on the ticket. Check IRCTC for the latest.</span>}
           </div>
         )}
+
+        <Schedule booking={booking} />
       </div>
     </div>
   );

@@ -12,4 +12,5 @@ export const irctc: Provider = {
     startDate: z.iso.date().nullish(),
   }),
   parse,
+  schedules: () => import("./schedules").then((m) => m.railRadar),
 };

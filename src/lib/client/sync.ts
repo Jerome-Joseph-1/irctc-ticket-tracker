@@ -62,6 +62,7 @@ async function run() {
     await pull();
     await downloadFiles();
     await purgeFiles();
+    await syncSchedules();
     await setMeta("lastSyncedAt", new Date().toISOString());
     setStatus("synced");
     setTimeout(() => status === "synced" && setStatus("idle"), 1500);
@@ -256,5 +257,45 @@ export async function purgeFiles() {
 export async function downloadAgain() {
   const uploading = new Set((await db.outbox.toArray()).flatMap((op) => (op.type === "upload" ? [op.sha256] : [])));
   await db.files.filter((file) => !uploading.has(file.sha256)).delete();
+  await requestSync();
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Timetables of the services on this device's bookings. One lookup a day sends the etags it has;
+ * a service it lacks is asked for at the next sync. Timetables no booking needs are dropped.
+ */
+async function syncSchedules() {
+  const today = todayInIndia();
+  const wanted = new Map<string, Set<string>>();
+  for (const b of await db.bookings.toArray()) {
+    if (b.serviceNumber && keepOnDevice(b, today)) wanted.set(b.kind, (wanted.get(b.kind) ?? new Set()).add(b.serviceNumber));
+  }
+  const stored = await db.schedules.toArray();
+  await db.schedules.bulkDelete(stored.filter((s) => !wanted.get(s.kind)?.has(s.serviceNumber)).map((s) => [s.kind, s.serviceNumber]));
+
+  const due = Date.now() - ((await getMeta<number>("schedulesCheckedAt")) ?? 0) > DAY_MS;
+  const etags = new Map(stored.map((s) => [`${s.kind}:${s.serviceNumber}`, s.etag]));
+  const skipped = new Set(due ? [] : ((await getMeta<string[]>("schedulesMissing")) ?? []));
+  const missing = [...skipped];
+  for (const [kind, numbers] of wanted) {
+    const ask = [...numbers].filter((n) => due || !(etags.has(`${kind}:${n}`) || skipped.has(`${kind}:${n}`)));
+    for (let i = 0; i < ask.length; i += 50) {
+      const services = ask.slice(i, i + 50).map((serviceNumber) => ({ serviceNumber, etag: etags.get(`${kind}:${serviceNumber}`) }));
+      const { data, response } = await api.POST("/schedules/lookup", { body: { kind, services } });
+      check(response);
+      if (!data) continue;
+      await db.schedules.bulkPut(data.schedules);
+      missing.push(...data.missing.map((n) => `${kind}:${n}`));
+    }
+  }
+  await setMeta("schedulesMissing", missing);
+  if (due) await setMeta("schedulesCheckedAt", Date.now());
+}
+
+/** Asks for every timetable again at once, for Settings. */
+export async function updateSchedules() {
+  await setMeta("schedulesCheckedAt", 0);
   await requestSync();
 }

@@ -1,0 +1,112 @@
+{
+ "success": true,
+ "data": {
+  "train": {
+   "number": "12951",
+   "name": "Mumbai Central - New Delhi Tejas Rajdhani Express",
+   "runDays": [
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri",
+    "sat",
+    "sun"
+   ]
+  },
+  "route": [
+   {
+    "sequence": 1,
+    "station": {
+     "code": "MMCT",
+     "name": "Mumbai Central"
+    },
+    "isHalt": true,
+    "departure": "17:00",
+    "departureDay": 1
+   },
+   {
+    "sequence": 18,
+    "station": {
+     "code": "BVI",
+     "name": "Borivali"
+    },
+    "isHalt": true,
+    "arrival": "17:20",
+    "arrivalDay": 1,
+    "departure": "17:22",
+    "departureDay": 1
+   },
+   {
+    "sequence": 59,
+    "station": {
+     "code": "ST",
+     "name": "Surat"
+    },
+    "isHalt": true,
+    "arrival": "19:43",
+    "arrivalDay": 1,
+    "departure": "19:48",
+    "departureDay": 1
+   },
+   {
+    "sequence": 83,
+    "station": {
+     "code": "BRC",
+     "name": "Vadodara Jn"
+    },
+    "isHalt": true,
+    "arrival": "21:06",
+    "arrivalDay": 1,
+    "departure": "21:16",
+    "departureDay": 1
+   },
+   {
+    "sequence": 120,
+    "station": {
+     "code": "RTM",
+     "name": "Ratlam Jn"
+    },
+    "isHalt": true,
+    "arrival": "00:25",
+    "arrivalDay": 2,
+    "departure": "00:28",
+    "departureDay": 2
+   },
+   {
+    "sequence": 126,
+    "station": {
+     "code": "NAD",
+     "name": "Nagda Jn"
+    },
+    "isHalt": true,
+    "arrival": "01:08",
+    "arrivalDay": 2,
+    "departure": "01:10",
+    "departureDay": 2
+   },
+   {
+    "sequence": 153,
+    "station": {
+     "code": "KOTA",
+     "name": "Kota Jn"
+    },
+    "isHalt": true,
+    "arrival": "03:15",
+    "arrivalDay": 2,
+    "departure": "03:20",
+    "departureDay": 2
+   },
+   {
+    "sequence": 220,
+    "station": {
+     "code": "NDLS",
+     "name": "New Delhi"
+    },
+    "isHalt": true,
+    "arrival": "08:32",
+    "arrivalDay": 2
+   }
+  ]
+ }
+}

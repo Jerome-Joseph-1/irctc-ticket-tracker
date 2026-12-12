@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { apiLimits, bookings } from "@/lib/db/schema";
 import { LIMITS } from "@/lib/rate-limit";
 import * as retention from "../cron/retention/route";
+import * as lookup from "./schedules/lookup/route";
 import { documentKey, readObject } from "@/lib/storage";
 import { params, pdf, request, sha256, signIn } from "../../../../test/api";
 import * as booking from "./bookings/[bookingId]/route";
@@ -380,5 +381,31 @@ describe("rate limits", () => {
 
     await db.update(apiLimits).set({ resetAt: sql`now()` }).where(eq(apiLimits.key, key));
     expect((await syncAll(carol)).serverTime).toBeDefined();
+  });
+});
+
+describe("schedules", () => {
+  const ask = async (cookie: string, body: unknown) =>
+    lookup.POST(request("POST", "/schedules/lookup", { cookie, body }), params({}));
+
+  it("returns new or changed timetables and lists unknown services", async () => {
+    const first = await ask(alice, { kind: "rail.in.irctc", services: [{ serviceNumber: "12951" }, { serviceNumber: "99999" }] });
+    expect(first.status).toBe(200);
+    const { schedules, missing } = await first.json();
+    expect(missing).toEqual(["99999"]);
+    expect(schedules).toHaveLength(1);
+    expect(schedules[0]).toMatchObject({ kind: "rail.in.irctc", serviceNumber: "12951", runsOn: expect.arrayContaining(["MON"]) });
+    expect(schedules[0].stops.at(0)).toMatchObject({ seq: 1, place: { code: "MMCT" }, arrival: null, dayOffset: 0 });
+    expect(schedules[0].stops.at(-1)).toMatchObject({ place: { code: "NDLS" }, departure: null, dayOffset: 1 });
+
+    const again = await (await ask(bob, { kind: "rail.in.irctc", services: [{ serviceNumber: "12951", etag: schedules[0].etag }] })).json();
+    expect(again).toEqual({ schedules: [], missing: [] });
+  });
+
+  it("rejects malformed lookups", async () => {
+    expect((await ask(alice, { kind: "rail.in.irctc", services: [] })).status).toBe(400);
+    expect((await ask(alice, { kind: "rail.in.irctc", services: [{ serviceNumber: "12 951" }] })).status).toBe(400);
+    const other = await ask(alice, { kind: "flight", services: [{ serviceNumber: "AI101" }] });
+    expect(await other.json()).toEqual({ schedules: [], missing: ["AI101"] });
   });
 });

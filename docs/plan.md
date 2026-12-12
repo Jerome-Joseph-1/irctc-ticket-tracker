@@ -143,16 +143,19 @@ Runs on the device. The server never reads PDF content.
 
 ## 9. Timetables
 
-- Base data: [Indian-Railway-Data](https://github.com/prasenjit-27/Indian-Railway-Data) (MIT,
-  August 2026, 5,208 trains). `npm run timetable:import <trains.json>` loads it into `schedules`.
-- Each change to a train bumps a per-kind version (`timetable_versions`).
-- Devices keep the whole timetable. First run downloads a snapshot (about 2 MB gzipped), cached
-  forever by version. Later syncs ask `GET /timetables/{kind}/changes?since=<version>` and get only
-  changed trains, or a pointer to a new snapshot when too far behind.
-- Fresh data: a `ScheduleSource` adapter (RailRadar free tier) refreshes trains on upcoming
-  bookings once a day, and fetches a train the dataset lacks when a user adds it. The ticket's own
-  departure and arrival always win over the timetable for that trip.
-- Local development and tests use a fixture source.
+- Devices keep timetables only for the services on their bookings (the PDF window), not whole
+  timetables: the full IRCTC dataset is about 6.4 MB gzipped and 45 MB on the device, too much for
+  a phone and over Vercel's 4.5 MB response limit.
+- After each sync the device sends one `POST /schedules/lookup` a day with the etags it has, and
+  gets only new or changed timetables. A service it lacks is asked for at the next sync; one the
+  source does not know waits for the next daily check. Timetables no booking needs are dropped.
+- The server keeps one copy per service in `schedules`, shared by all users, and asks the
+  provider's `ScheduleSource` again when its copy is a day old. When the source is down it serves
+  the older copy.
+- IRCTC source: RailRadar train details (`haltsOnly=true`) with `RAILRADAR_API_KEY`. Without a key,
+  local development and tests use a sample of train 12951.
+- The Ticket screen shows the traveller's stops, with all stops one tap away. The ticket's own
+  departure and arrival stay as printed.
 
 ## 10. Reminders
 
@@ -213,8 +216,7 @@ Each item is one branch, merged into `main` when its checks pass.
    repeat taps while they work; failed Google sign-in and unreachable server have their own screens.
 
 **P1: the rest of the requirements.**
-6. Timetables: import, snapshot and changes endpoints, RailRadar adapter, schedule on the Ticket
-   screen.
+6. Timetables (done): batched lookup, RailRadar source, schedule on the Ticket screen, Settings rows.
 7. Calendar Day, 3 Days, Week and Year views (done, with the view switcher). Archive tab (done).
 8. Reminders: push subscriptions, settings, QStash scheduling, offline banner.
 9. Server retention cron, rate limits, error reporting with personal data scrubbed (done).
@@ -229,7 +231,6 @@ Each item is one branch, merged into `main` when its checks pass.
 
 ## 14. Open questions
 
-1. **RailRadar key.** Needed for step 6. Until then the fixture source is used.
-2. **More sample tickets.** A 2024 to 2026 ticket and one with RAC or waitlist.
-3. **Upstash account and VAPID keys.** Needed for step 8.
-4. **Postgres host.** Neon through the Vercel marketplace is assumed.
+1. **More sample tickets.** A 2024 to 2026 ticket and one with RAC or waitlist.
+2. **Upstash account and VAPID keys.** Needed for step 8.
+3. **Postgres host.** Neon through the Vercel marketplace is assumed.

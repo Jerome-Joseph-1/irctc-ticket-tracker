@@ -6,7 +6,7 @@ import { apiFetch } from "../../../test/api-fetch";
 import { params, pdf, request, sha256, signIn } from "../../../test/api";
 import { db, getMeta } from "./db";
 import { attachPdf, deleteBooking, removePdf, saveBooking } from "./store";
-import { requestSync, syncStatus } from "./sync";
+import { requestSync, syncStatus, updateSchedules } from "./sync";
 
 const KIND = "rail.in.irctc";
 const state = { cookie: "", online: true };
@@ -31,7 +31,7 @@ const ticket = (text: string) => new Blob([pdf(text)], { type: "application/pdf"
 const blobSha = async (blob: Blob) => sha256(new Uint8Array(await blob.arrayBuffer()));
 
 beforeEach(async () => {
-  await Promise.all([db.bookings, db.outbox, db.files, db.meta].map((t) => t.clear()));
+  await Promise.all([db.bookings, db.outbox, db.files, db.meta, db.schedules].map((t) => t.clear()));
   state.cookie = await signIn("sync");
   state.online = true;
 });
@@ -144,5 +144,30 @@ describe("sync", () => {
     await requestSync();
     expect(syncStatus.get()).toBe("signed-out");
     expect(await db.outbox.count()).toBe(1);
+  });
+
+  it("keeps timetables for its bookings, asking the server once a day", async () => {
+    const [id, other] = [randomUUID(), randomUUID()];
+    await saveBooking(id, KIND, { travelDate: "2099-01-10", serviceNumber: "12951" });
+    await saveBooking(other, KIND, { travelDate: "2099-01-11", serviceNumber: "99999" });
+    await requestSync();
+    expect((await db.schedules.toArray()).map((s) => s.serviceNumber)).toEqual(["12951"]);
+    expect(await getMeta("schedulesMissing")).toEqual([`${KIND}:99999`]);
+
+    const calls: string[] = [];
+    const inner = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      calls.push(new Request(input, init).url);
+      return inner(input, init);
+    };
+    await requestSync();
+    expect(calls.filter((url) => url.endsWith("/schedules/lookup"))).toHaveLength(0);
+    await updateSchedules();
+    expect(calls.filter((url) => url.endsWith("/schedules/lookup"))).toHaveLength(1);
+    globalThis.fetch = inner;
+
+    await deleteBooking(id);
+    await requestSync();
+    expect(await db.schedules.count()).toBe(0);
   });
 });

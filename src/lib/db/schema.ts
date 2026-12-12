@@ -40,7 +40,7 @@ export const bookings = pgTable(
   ],
 );
 
-/** Timetables, shared by all users, keyed by provider and service number. */
+/** Timetables of booked services, shared by all users, keyed by provider and service number. */
 export const schedules = pgTable(
   "schedules",
   {
