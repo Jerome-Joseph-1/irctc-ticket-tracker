@@ -220,7 +220,7 @@ export function Settings({ user, onSignedOut }: { user: User; onSignedOut: () =>
           <h1 className="text-[28px] font-extrabold tracking-tight">Settings</h1>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-7 pb-7">
-          <div className="flex max-w-[960px] flex-col gap-5">
+          <div className="flex flex-col gap-5">
             <section className="flex items-center gap-4 rounded-2xl border border-separator bg-white p-5">
               {avatar}
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -90,7 +90,7 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
     if (pane)
       return (
         <div className="flex min-h-0 flex-1 flex-col">
-          <header className="flex max-w-[816px] items-center gap-3 px-7 pt-5 pb-3">
+          <header className="flex items-center gap-3 px-7 pt-5 pb-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="text-sm text-secondary">{[date, booking.serviceNumber].filter(Boolean).join(" · ")}</span>
               <h2 className="text-[22px] font-extrabold tracking-tight xl:text-[26px]">{routeLabel(booking)}</h2>
@@ -98,7 +98,7 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
             {buttons}
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-2 pb-7">
-            <div className="flex max-w-[760px] flex-col gap-5">
+            <div className="flex flex-col gap-5">
               <section className={`${panel} flex flex-col gap-5 px-6 py-[22px]`}>
                 <div className="grid grid-cols-[auto_1fr_auto] items-center gap-5">
                   <div className={fact}>
@@ -138,7 +138,7 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
     const took = [duration(booking), stops?.mine && `${stops.leave - stops.board - 1} stops`].filter(Boolean).join(" · ");
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <header className="flex max-w-[1176px] flex-col gap-2 px-7 pt-5 pb-2">
+        <header className="flex flex-col gap-2 px-7 pt-5 pb-2">
           <button onClick={onBack} className="flex w-fit items-center gap-1 text-[15px] font-semibold text-link">
             <Icon d={paths.back} size={16} width={2.6} />
             {backLabel}
@@ -150,7 +150,7 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
           </div>
         </header>
         <div className="@container min-h-0 flex-1 overflow-y-auto px-7 pt-3 pb-7">
-          <div className="grid max-w-[1120px] items-start gap-5 @4xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]">
+          <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]">
             <div className="flex flex-col gap-5">
               <section className={`${panel} flex flex-col gap-[22px] px-6 py-[22px]`}>
                 <div className="grid grid-cols-[auto_1fr_auto] items-center gap-5">

@@ -54,12 +54,12 @@ export function Archive({ onOpen }: { onOpen: (id: string) => void }) {
     const columns = "grid grid-cols-[88px_minmax(0,1fr)_64px_48px_112px_88px_16px] items-center gap-3 px-5 xl:grid-cols-[120px_minmax(0,2fr)_100px_80px_150px_130px_24px]";
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <header className="flex max-w-[1156px] flex-wrap items-center gap-4 px-7 pt-5 pb-4">
+        <header className="flex flex-wrap items-center gap-4 px-7 pt-5 pb-4">
           <h1 className="flex-1 text-[28px] font-extrabold tracking-tight">Archive</h1>
           {searchBox}
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-7 pb-7">
-          <div className="flex max-w-[1100px] flex-col gap-4">
+          <div className="flex flex-col gap-4">
             {offlineNote}
             {!!groups.length && (
               <div className="overflow-hidden rounded-2xl border border-separator bg-white">
