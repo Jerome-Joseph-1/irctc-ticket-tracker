@@ -11,7 +11,7 @@ touching core code. See `docs/plan.md`.
 ## Stack
 - Next.js (App Router, TypeScript), deployed on Vercel.
 - Postgres for users and booking metadata (Drizzle ORM).
-- Cloudflare R2 for PDFs (S3 API). MinIO stands in for R2 locally.
+- Cloudflare R2 for PDFs (S3 API). A local S3-compatible server (moto) stands in for R2.
 - Better Auth: Google OAuth in every environment. Username + password exists **only** for local
   development and tests (see Security).
 

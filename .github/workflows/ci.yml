@@ -5,6 +5,19 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: tickets_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
+      s3:
+        image: motoserver/moto:5
+        ports: ['4566:5000']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,6 +27,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm run test
       - run: npm run spec:validate
       - run: npm run spec:lint
+      - name: Generated API types match the spec
+        run: npm run spec:types && git diff --exit-code src/lib/api/spec.d.ts
+      - run: npm run test

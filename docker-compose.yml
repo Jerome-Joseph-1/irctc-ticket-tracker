@@ -10,5 +10,11 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  # S3-compatible stand-in for Cloudflare R2. Keeps files in memory.
+  s3:
+    image: motoserver/moto:5
+    ports:
+      - "4566:5000"
+
 volumes:
   pgdata:

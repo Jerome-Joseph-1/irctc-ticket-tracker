@@ -30,7 +30,7 @@ Phone / browser (PWA)                               Vercel (Next.js)            
 | App, API routes, deploy | `next` | Required (Vercel) |
 | Auth (Google, dev login) | `better-auth` (Drizzle adapter) | OAuth, sessions, CSRF, password hashing for dev login. Stable, unlike Auth.js v5 |
 | Database | `drizzle-orm`, `drizzle-kit`, `postgres` | Typed SQL and migrations, works with Neon on Vercel |
-| PDF storage | `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` | R2 and MinIO speak S3 |
+| PDF storage | `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` | R2 and the local S3 server speak S3 |
 | Validation | `zod` | Request and provider validation |
 | API types from spec | `openapi-typescript`, `openapi-fetch` | Types generated from `api/openapi.yaml`. The client is typed. Server zod schemas are checked against these types, so drift fails the build |
 | On-device store | `dexie`, `dexie-react-hooks` | IndexedDB with live queries for the UI |
@@ -180,10 +180,11 @@ are added only if the web app is not enough.
 ## 12. Local development
 
 ```bash
-docker compose up -d          # Postgres and MinIO (the R2 stand-in)
+docker compose up -d          # Postgres and an S3 stand-in for R2
 cp .env.example .env.local    # DEV_LOGIN=true, local URLs. Set BETTER_AUTH_SECRET
 npm install
 npm run db:migrate
+npm run storage:init
 npm run dev                   # sign in with any username and a password of 8+ characters
 ```
 
@@ -194,7 +195,7 @@ Each item is one branch, merged into `main` when its checks pass.
 **P0: a usable app to deploy.**
 1. Foundation (done). Next.js, Drizzle schema and migrations, Better Auth with guarded dev login, CI.
 2. API: `/me`, `/sync`, `/bookings`, documents (upload, download, remove), ownership checks.
-   Integration tests against Postgres and MinIO.
+   Integration tests against Postgres and a local S3 server.
 3. IRCTC provider: PDF reading as in section 8, both known layouts, several passengers.
 4. Offline core: Dexie store, outbox, sync loop and status pill, service worker, PDF cache,
    device purge, installable manifest.

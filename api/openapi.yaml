@@ -250,6 +250,14 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: |
+            `If-Match` was sent but the booking no longer exists (deleted on another device), or
+            the id belongs to another user.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '412':
           description: Changed on another device. The body holds the server's copy.
           content:
@@ -407,12 +415,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-        '410':
-          description: Deleted after the retention period
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
     delete:
       tags: [Documents]
       operationId: deleteDocument
