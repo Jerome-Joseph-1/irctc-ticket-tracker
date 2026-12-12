@@ -11,7 +11,7 @@ import { Editor } from "./editor";
 import { Settings } from "./settings";
 import { Ticket } from "./ticket";
 import { Trips } from "./trips";
-import { BigButton, Message, Spinner, type Tab, TabBar } from "./ui";
+import { BigButton, Message, Splash, type Tab, TabBar } from "./ui";
 
 type Sheet = { mode: "add"; date?: string } | { mode: "edit"; id: string } | null;
 
@@ -63,12 +63,7 @@ export function App() {
         </BigButton>
       </Message>
     );
-  if (!user)
-    return (
-      <div className="flex flex-1 items-center justify-center text-secondary" role="status" aria-label="Loading">
-        <Spinner size={28} />
-      </div>
-    );
+  if (!user) return <Splash />;
   const open = (id: string) => {
     setSheet(null);
     setTicket(id);

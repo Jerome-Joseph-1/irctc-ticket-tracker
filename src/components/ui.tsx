@@ -196,3 +196,15 @@ export function Message({ title, text, children }: { title: string; text: string
     </main>
   );
 }
+
+/** The sign-in look with a spinner: shown while the app starts, so sign-in flows straight into it. */
+export function Splash() {
+  return (
+    <main role="status" aria-label="Loading" className="flex flex-1 flex-col items-center justify-center gap-8 bg-brand text-white">
+      <div className="flex size-[200px] items-center justify-center rounded-full bg-white/15">
+        <Icon d={paths.train} size={112} width={1.6} />
+      </div>
+      <Spinner size={28} />
+    </main>
+  );
+}

@@ -37,7 +37,11 @@ export function SignInForm({ google, devLogin, error: initialError }: { google: 
     setError("");
     const signIn = await authClient.signIn.email({ email, password });
     const result = signIn.error?.status === 401 ? await authClient.signUp.email({ email, password, name: username }) : signIn;
-    if (!result.error) return router.replace("/");
+    if (!result.error) {
+      router.replace("/");
+      // Stay busy until the app replaces this page.
+      return new Promise(() => {});
+    }
     if (result.error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") setError("Wrong password");
     else setError(result.error.message ?? "Could not sign in");
   }
