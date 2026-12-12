@@ -203,13 +203,14 @@ Each item is one branch, merged into `main` when its checks pass.
 4. Offline core (done): Dexie store, outbox, sync loop and status pill, service worker, PDF cache,
    device purge, installable manifest.
 5. Screens (done): Sign in, Calendar month view with the tapped-day list, Add ticket (choose PDF, check
-   details, date picker), Ticket (open PDF), Edit and delete, Trips list, Settings (sync now,
-   download again, sign out).
+   details, date picker), Ticket (open PDF), Edit and delete, Trips list with filters and pull to
+   refresh, Settings (sync now, download again, sign out). Buttons show a spinner and ignore
+   repeat taps while they work; failed Google sign-in and unreachable server have their own screens.
 
 **P1: the rest of the requirements.**
 6. Timetables: import, snapshot and changes endpoints, RailRadar adapter, schedule on the Ticket
    screen.
-7. Calendar Day, 3 Days, Week and Year views. Trips filters and pull to refresh. Archive.
+7. Calendar Day, 3 Days, Week and Year views (with the view switcher). Archive tab.
 8. Reminders: push subscriptions, settings, QStash scheduling, offline banner.
 9. Server retention cron, rate limits, error reporting with personal data scrubbed.
 

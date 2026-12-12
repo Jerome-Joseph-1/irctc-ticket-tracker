@@ -9,6 +9,9 @@ type SeatStatus = NonNullable<NonNullable<LocalBooking["travellers"]>[number]["c
 const titleCase = (text: string) =>
   text === text.toUpperCase() ? text.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase()) : text;
 
+/** "D M PATEL" → "D M Patel". */
+export const personName = (name: string | null | undefined) => (name ? titleCase(name) : "");
+
 export const placeName = (place: Place | null | undefined) => (place?.name ? titleCase(place.name) : place?.code ?? "");
 
 /** "Jaisalmer → Sabarmati Bg", or the train when stations are missing. */

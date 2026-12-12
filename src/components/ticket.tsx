@@ -4,7 +4,7 @@ import { format, parseISO } from "date-fns";
 import { useLiveQuery } from "dexie-react-hooks";
 import { toast } from "sonner";
 import { db } from "@/lib/client/db";
-import { dayLabel, isConfirmed, placeName, pnrLabel, routeLabel, seatLabel } from "@/lib/client/format";
+import { dayLabel, isConfirmed, personName, placeName, pnrLabel, routeLabel, seatLabel } from "@/lib/client/format";
 import { useBooking, useHasFile } from "@/lib/client/hooks";
 import { openPdf } from "@/lib/client/platform";
 import { plusDays } from "@/lib/dates";
@@ -20,7 +20,8 @@ function Field({ label, value, big, sub }: { label: string; value: string; big?:
   );
 }
 
-export function Ticket({ id, onBack, onEdit }: { id: string; onBack: () => void; onEdit: () => void }) {
+/** `from` names the screen Back returns to: the calendar back button shows the trip's month, like iOS Calendar. */
+export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "calendar" | "trips"; onBack: () => void; onEdit: () => void }) {
   const booking = useBooking(id);
   const sha = booking?.document?.sha256;
   const onDevice = useHasFile(sha);
@@ -38,7 +39,7 @@ export function Ticket({ id, onBack, onEdit }: { id: string; onBack: () => void;
       <div className="flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),8px)]">
         <button onClick={onBack} className="-ml-1.5 flex h-11 items-center gap-0.5 text-[17px] text-link">
           <Icon d={paths.back} width={2.6} />
-          Back
+          {tab === "trips" ? "Trips" : booking.travelDate ? format(parseISO(booking.travelDate), "MMMM") : "Calendar"}
         </button>
         <button onClick={onEdit} className="h-11 text-[17px] text-link">
           Edit
@@ -49,7 +50,7 @@ export function Ticket({ id, onBack, onEdit }: { id: string; onBack: () => void;
 
         <Card className="grid grid-cols-2 gap-x-4 gap-y-5 p-5">
           <Field label="Date" value={booking.travelDate ? dayLabel(booking.travelDate) : "Needs a date"} />
-          <Field label="Train" value={booking.serviceNumber ?? ""} sub={booking.serviceName ?? undefined} />
+          <Field label="Train" value={booking.serviceNumber ?? ""} />
           <Field label="Departs" value={booking.departureTime ?? ""} big sub={placeName(from)} />
           <Field label={arrivalDay ? `Arrives ${arrivalDay}` : "Arrives"} value={booking.arrivalTime ?? ""} big sub={placeName(booking.destination)} />
           <Field label="Class" value={booking.travelClass ?? ""} />
@@ -83,7 +84,7 @@ export function Ticket({ id, onBack, onEdit }: { id: string; onBack: () => void;
                 return (
                   <div key={i} className="flex min-h-[60px] items-center gap-3 border-b-[0.5px] border-separator last:border-b-0">
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-[17px]">{t.name || `Passenger ${i + 1}`}</span>
+                      <span className="truncate text-[17px]">{personName(t.name) || `Passenger ${i + 1}`}</span>
                       <span className="text-[13px] text-secondary">{[t.age, t.gender].filter((v) => v !== null && v !== undefined).join(" · ")}</span>
                     </span>
                     {seat && (

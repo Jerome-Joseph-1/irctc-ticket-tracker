@@ -47,6 +47,7 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
   const today = todayInIndia();
   const [selected, setSelected] = useState<string | null>(null);
   const [range, setRange] = useState(7);
+  const [scrolledAway, setScrolledAway] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
   const byDay = useMemo(() => {
@@ -65,10 +66,20 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
     return list;
   }, [byDay, today]);
 
-  const scrollTo = (selector: string, smooth: boolean) => {
+  const scrollTo = (selector: string, smooth: boolean, offset = 8) => {
     const el = scroller.current?.querySelector<HTMLElement>(selector);
-    if (el && scroller.current) scroller.current.scrollTo({ top: el.offsetTop - 8, behavior: smooth ? "smooth" : "auto" });
+    if (el && scroller.current) scroller.current.scrollTo({ top: el.offsetTop - offset, behavior: smooth ? "smooth" : "auto" });
   };
+
+  /** Today turns into a filled button once this month is out of view. */
+  const onScroll = () => {
+    const list = scroller.current;
+    const month = list?.querySelector<HTMLElement>(`[data-month="${today.slice(0, 7)}"]`);
+    if (!list || !month) return;
+    const mid = list.scrollTop + 60;
+    setScrolledAway(!(month.offsetTop <= mid && month.offsetTop + month.offsetHeight > mid));
+  };
+  const away = scrolledAway || (selected !== null && selected !== today);
 
   useEffect(() => {
     if (bookings) scrollTo(`[data-month="${today.slice(0, 7)}"]`, false);
@@ -79,7 +90,7 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
   const pick = (day: string) => {
     setSelected(day);
     setRange(7);
-    setTimeout(() => scrollTo(`[data-day="${day}"]`, true), 50);
+    setTimeout(() => scrollTo(`[data-day="${day}"]`, true, 60), 50);
   };
 
   const agenda: { day: string; items: LocalBooking[] }[] = [];
@@ -100,7 +111,7 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
             setSelected(null);
             scrollTo(`[data-month="${today.slice(0, 7)}"]`, true);
           }}
-          className="h-9 rounded-full px-3.5 text-[17px] text-today"
+          className={`my-1 h-9 rounded-full px-3.5 text-[17px] transition-colors ${away ? "bg-today font-bold text-white" : "text-today"}`}
         >
           Today
         </button>
@@ -117,7 +128,7 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
         ))}
       </div>
 
-      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3">
+      <div ref={scroller} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3">
         {months.map((month) => {
           const key = format(month, "yyyy-MM");
           const blanks = getDay(month);

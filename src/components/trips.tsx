@@ -3,13 +3,14 @@
 import { format, parseISO } from "date-fns";
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { useRef, useState } from "react";
+import { Drawer } from "vaul";
 import type { LocalBooking } from "@/lib/client/db";
-import { placeName, routeLabel } from "@/lib/client/format";
+import { isConfirmed, placeName, routeLabel } from "@/lib/client/format";
 import { useBookings } from "@/lib/client/hooks";
 import { requestSync } from "@/lib/client/sync";
 import { todayInIndia } from "@/lib/dates";
 import { tone } from "./calendar";
-import { Icon, SyncPill, paths } from "./ui";
+import { BigButton, Icon, SyncPill, paths } from "./ui";
 
 const PULL = 70;
 
@@ -21,22 +22,58 @@ function matches(booking: LocalBooking, q: string) {
   return q.toLowerCase().split(/\s+/).every((word) => text.includes(word));
 }
 
-/** Upcoming first (soonest at the top), then tickets without a date, then past trips (latest first). */
+type DateFilter = { mode: "on" | "after" | "before"; date: string };
+type Filters = { past: boolean; trains: string[]; date: DateFilter | null };
+const NONE: Filters = { past: false, trains: [], date: null };
+const DATE_WORDS = { on: "On", after: "After", before: "Before" } as const;
+
+function inFilters(b: LocalBooking, f: Filters, today: string) {
+  const day = b.travelDate;
+  if (!f.past && day && day < today) return false;
+  if (f.trains.length && !f.trains.includes(b.serviceNumber ?? "")) return false;
+  if (f.date && (!day || (f.date.mode === "on" ? day !== f.date.date : f.date.mode === "after" ? day < f.date.date : day > f.date.date))) return false;
+  return true;
+}
+
+const chip = (on: boolean) =>
+  `flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold whitespace-nowrap ${on ? "bg-label text-white" : "bg-white text-label"}`;
+
+function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className={chip(on)}>
+      {label}
+      <Icon d="M6 9l6 6 6-6" size={12} width={3} />
+    </button>
+  );
+}
+
+/** Tickets without a date first, then by month: upcoming only unless "Including past" or a date filter is on. */
 export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
   const bookings = useBookings();
   const today = todayInIndia();
   const [q, setQ] = useState("");
+  const [filters, setFilters] = useState<Filters>(NONE);
+  const [sheet, setSheet] = useState<"train" | "date" | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const pull = useMotionValue(0);
   const spin = useTransform(pull, [0, PULL], [0, 360]);
   const start = useRef<number | null>(null);
 
-  const found = (bookings ?? []).filter((b) => matches(b, q.trim()));
-  const sections = [
-    { title: "Needs a date", items: found.filter((b) => !b.travelDate) },
-    { title: "Upcoming", items: found.filter((b) => b.travelDate && b.travelDate >= today) },
-    { title: "Past", items: found.filter((b) => b.travelDate && b.travelDate < today).reverse() },
-  ].filter((s) => s.items.length);
+  const found = (bookings ?? []).filter((b) => matches(b, q.trim()) && inFilters(b, filters, today));
+  const groups: { title: string; items: LocalBooking[] }[] = [];
+  const undated = found.filter((b) => !b.travelDate);
+  if (undated.length) groups.push({ title: "Needs a date", items: undated });
+  for (const b of found.filter((b) => b.travelDate)) {
+    const date = parseISO(b.travelDate!);
+    const title = format(date, date.getFullYear() === parseISO(today).getFullYear() ? "MMMM" : "MMMM yyyy");
+    if (groups.at(-1)?.title === title) groups.at(-1)!.items.push(b);
+    else groups.push({ title, items: [b] });
+  }
+  const anyFilter = filters.past || filters.trains.length > 0 || filters.date !== null;
+  const clear = () => {
+    setFilters(NONE);
+    setQ("");
+  };
 
   const onTouchStart = (e: React.TouchEvent) => {
     start.current = list.current?.scrollTop === 0 ? e.touches[0].clientY : null;
@@ -52,13 +89,13 @@ export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-grouped">
-      <div className="flex flex-col gap-3.5 px-5 pt-[max(env(safe-area-inset-top),44px)] pb-3">
+      <div className="flex flex-col gap-3.5 px-5 pt-[max(env(safe-area-inset-top),56px)] pb-3">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-[34px] font-bold tracking-tight">Trips</h1>
           <SyncPill />
         </div>
         <label className="flex h-11 items-center gap-2 rounded-xl bg-[#e3e3e8] px-3 text-secondary">
-          <Icon d={paths.search} size={18} />
+          <Icon d={paths.search} size={18} width={2.4} />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -67,6 +104,24 @@ export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
             className="h-10 min-w-0 flex-1 bg-transparent text-[17px] text-label outline-none"
           />
         </label>
+        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
+          <Chip on={filters.past} label={filters.past ? "Including past" : "Upcoming"} onClick={() => setFilters({ ...filters, past: !filters.past })} />
+          <Chip
+            on={filters.trains.length > 0}
+            label={filters.trains.length === 1 ? `Train ${filters.trains[0]}` : filters.trains.length ? `${filters.trains.length} trains` : "Train"}
+            onClick={() => setSheet("train")}
+          />
+          <Chip
+            on={filters.date !== null}
+            label={filters.date ? `${DATE_WORDS[filters.date.mode]} ${format(parseISO(filters.date.date), "d MMM")}` : "Date"}
+            onClick={() => setSheet("date")}
+          />
+          {anyFilter && (
+            <button onClick={() => setFilters(NONE)} className="h-10 shrink-0 px-2 text-[15px] text-link">
+              Clear
+            </button>
+          )}
+        </div>
       </div>
 
       <motion.div style={{ height: pull }} className="flex shrink-0 items-center justify-center overflow-hidden text-secondary">
@@ -76,12 +131,13 @@ export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
       </motion.div>
 
       <div ref={list} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 pt-1 pb-6">
-        {sections.map((section) => (
-          <section key={section.title} className="flex flex-col gap-2">
-            <h2 className="pt-3 pb-1 text-[22px] font-bold">{section.title}</h2>
-            {section.items.map((b) => {
-              const t = tone(b, today);
-              const date = b.travelDate && parseISO(b.travelDate);
+        {groups.map((group) => (
+          <section key={group.title} className="flex flex-col gap-2">
+            <h2 className="pt-3 pb-1 text-[22px] font-bold">{group.title}</h2>
+            {group.items.map((b) => {
+              const date = b.travelDate ? parseISO(b.travelDate) : null;
+              const past = Boolean(b.travelDate && b.travelDate < today);
+              const isToday = b.travelDate === today;
               return (
                 <motion.button
                   key={b.id}
@@ -92,32 +148,114 @@ export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
                   className="flex items-center gap-3.5 rounded-[14px] bg-white px-4 py-3 text-left"
                 >
                   <span className="flex w-11 shrink-0 flex-col items-center">
-                    <span className="text-[13px] text-secondary">{date ? format(date, "MMM") : "—"}</span>
-                    <span className={`text-[22px] font-bold ${b.travelDate === today ? "text-today" : ""}`}>{date ? format(date, "d") : "?"}</span>
+                    <span className={`text-[13px] ${isToday ? "text-today" : "text-secondary"}`}>{date ? format(date, "EEE") : "—"}</span>
+                    <span className={`text-[22px] font-bold ${isToday ? "text-today" : past ? "text-[#8e8e93]" : ""}`}>{date ? format(date, "d") : "?"}</span>
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className={`truncate text-[17px] font-semibold ${section.title === "Past" ? "text-secondary" : ""}`}>{routeLabel(b)}</span>
-                    <span className="text-[15px] text-secondary tabular-nums">
-                      {[b.serviceNumber, b.departureTime, date && b.travelDate!.slice(0, 4) !== today.slice(0, 4) ? format(date, "yyyy") : null].filter(Boolean).join(" · ") || "No details yet"}
-                    </span>
+                    <span className={`truncate text-[17px] font-semibold ${past ? "text-secondary" : ""}`}>{routeLabel(b)}</span>
+                    <span className="text-[15px] text-secondary tabular-nums">{[b.serviceNumber, b.departureTime].filter(Boolean).join(" · ") || "No details yet"}</span>
                   </span>
-                  <span className="size-2.5 shrink-0 rounded-full" style={{ background: t.dot }} />
+                  <span role="img" aria-label={past ? "Past trip" : isConfirmed(b) ? "Confirmed" : "Waiting"} className="size-2.5 shrink-0 rounded-full" style={{ background: tone(b, today).dot }} />
                 </motion.button>
               );
             })}
           </section>
         ))}
-        {bookings && !sections.length && (
+        {bookings && !groups.length && (
           <div className="flex flex-col items-center gap-3 py-12 text-center">
-            <span className="text-xl font-bold">{q ? "No trips found" : "No trips yet"}</span>
-            {q && (
-              <button onClick={() => setQ("")} className="h-11 px-4 text-[17px] text-link">
-                Clear search
+            <span className="text-xl font-bold">{q || anyFilter || bookings.length ? "No trips found" : "No trips yet"}</span>
+            {(q || anyFilter) && (
+              <button onClick={clear} className="h-11 px-4 text-[17px] text-link">
+                Clear filters
               </button>
             )}
           </div>
         )}
       </div>
+
+      {sheet && (
+        <FilterSheet
+          kind={sheet}
+          filters={filters}
+          trains={[...new Map((bookings ?? []).filter((b) => b.serviceNumber).map((b) => [b.serviceNumber!, routeLabel(b)])).entries()]}
+          today={today}
+          onApply={(next) => {
+            setFilters(next);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
     </div>
+  );
+}
+
+function FilterSheet({ kind, filters, trains, today, onApply, onClose }: {
+  kind: "train" | "date";
+  filters: Filters;
+  trains: [string, string][];
+  today: string;
+  onApply: (filters: Filters) => void;
+  onClose: () => void;
+}) {
+  const [picked, setPicked] = useState(filters.trains);
+  const [date, setDate] = useState<DateFilter>(filters.date ?? { mode: "after", date: today });
+  const apply = () =>
+    onApply(kind === "train" ? { ...filters, trains: picked } : { ...filters, date, past: date.mode !== "after" || filters.past });
+
+  return (
+    <Drawer.Root open onOpenChange={(open) => !open && onClose()}>
+      <Drawer.Portal>
+        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/30" />
+        <Drawer.Content className="fixed inset-x-0 bottom-0 z-40 flex max-h-[90dvh] flex-col gap-4 rounded-t-2xl bg-grouped px-5 pt-2 pb-[max(env(safe-area-inset-bottom),34px)] outline-none">
+          <Drawer.Handle />
+          <Drawer.Title className="text-[22px] font-bold">{kind === "train" ? "Trains" : "Date"}</Drawer.Title>
+          {kind === "train" ? (
+            <div className="overflow-y-auto rounded-[14px] bg-white px-4">
+              {trains.map(([train, route]) => (
+                <button
+                  key={train}
+                  onClick={() => setPicked(picked.includes(train) ? picked.filter((t) => t !== train) : [...picked, train])}
+                  aria-pressed={picked.includes(train)}
+                  className="flex min-h-[52px] w-full items-center gap-3 border-b-[0.5px] border-separator py-1 text-left last:border-b-0"
+                >
+                  <span className="flex flex-1 flex-col">
+                    <span className="text-[17px]">{route}</span>
+                    <span className="text-[15px] text-secondary">{train}</span>
+                  </span>
+                  <Icon d={paths.check} size={20} width={3} stroke={picked.includes(train) ? "var(--color-brand)" : "transparent"} />
+                </button>
+              ))}
+              {!trains.length && <p className="py-4 text-[17px] text-secondary">No trains yet</p>}
+            </div>
+          ) : (
+            <>
+              <div role="group" aria-label="Date filter" className="grid grid-cols-3 gap-0.5 rounded-xl bg-[#e3e3e8] p-[3px]">
+                {(["on", "after", "before"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    onClick={() => setDate({ ...date, mode })}
+                    aria-pressed={date.mode === mode}
+                    className={`h-10 rounded-[10px] text-[15px] font-semibold ${date.mode === mode ? "bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : ""}`}
+                  >
+                    {DATE_WORDS[mode]}
+                  </button>
+                ))}
+              </div>
+              <label className="flex h-14 items-center gap-3 rounded-[14px] bg-white px-4">
+                <span className="flex-1 text-[17px]">Date</span>
+                <input
+                  type="date"
+                  value={date.date}
+                  onChange={(e) => e.target.value && setDate({ ...date, date: e.target.value })}
+                  className="h-10 rounded-lg bg-[#e3e3e8] px-2.5 text-[17px]"
+                />
+              </label>
+            </>
+          )}
+          <BigButton onClick={apply}>Show trips</BigButton>
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
   );
 }

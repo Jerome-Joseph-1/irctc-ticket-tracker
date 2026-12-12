@@ -1,19 +1,55 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type MouseEvent, type ReactNode, useState } from "react";
 import { useSyncStatus } from "@/lib/client/hooks";
+import { syncStatus } from "@/lib/client/sync";
 
 const tones = {
   green: "bg-brand text-white shadow-[0_4px_0_var(--color-brand-edge)]",
   blue: "bg-link text-white shadow-[0_4px_0_var(--color-link-edge)]",
 };
 
-/** The big chunky button from the board. */
-export function BigButton({ tone = "green", className = "", ...props }: ComponentProps<"button"> & { tone?: keyof typeof tones }) {
+const spinner = "M12 3a9 9 0 1 1-9 9";
+
+export const Spinner = ({ size = 22 }: { size?: number }) => (
+  <span className="animate-spin" aria-hidden>
+    <Icon d={spinner} size={size} width={2.8} />
+  </span>
+);
+
+type Action = (event: MouseEvent<HTMLButtonElement>) => unknown;
+
+/** Runs a click handler once at a time: further taps are ignored until its promise settles. */
+export function useAction(action: Action | undefined) {
+  const [busy, setBusy] = useState(false);
+  const run = async (event: MouseEvent<HTMLButtonElement>) => {
+    if (busy || !action) return;
+    setBusy(true);
+    try {
+      await action(event);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return [busy, run] as const;
+}
+
+/** A button that shows a spinner and ignores taps while its click handler runs. */
+export function ActionButton({ onClick, children, disabled, ...props }: Omit<ComponentProps<"button">, "onClick"> & { onClick?: Action }) {
+  const [busy, run] = useAction(onClick);
   return (
-    <button
-      className={`flex h-[58px] w-full items-center justify-center gap-2.5 rounded-2xl text-[19px] font-bold transition-[translate,box-shadow] duration-75 active:translate-y-1 active:shadow-none disabled:opacity-50 ${tones[tone]} ${className}`}
+    <button {...props} onClick={run} disabled={disabled || busy} aria-busy={busy}>
+      {busy ? <Spinner /> : children}
+    </button>
+  );
+}
+
+/** The big chunky button from the board. */
+export function BigButton({ tone = "green", className = "", ...props }: ComponentProps<typeof ActionButton> & { tone?: keyof typeof tones }) {
+  return (
+    <ActionButton
+      className={`flex h-[58px] w-full items-center justify-center gap-2.5 rounded-2xl text-[19px] font-bold transition-[translate,box-shadow] duration-75 active:translate-y-1 active:shadow-none disabled:opacity-60 ${tones[tone]} ${className}`}
       {...props}
     />
   );
@@ -46,16 +82,19 @@ export const paths = {
 
 const pills = {
   offline: { text: "Offline", className: "bg-attention-soft text-attention-text", icon: paths.offline },
-  syncing: { text: "Syncing", className: "bg-[#e6f0fc] text-link-edge", icon: "M12 3a9 9 0 1 1-9 9" },
-  synced: { text: "Synced", className: "bg-brand-soft text-brand-text", icon: paths.check },
+  syncing: { text: "Syncing", className: "bg-[#e6f0fc] text-link-edge", icon: spinner },
+  synced: { text: "Up to date", className: "bg-brand-soft text-brand-text", icon: paths.check },
   "signed-out": { text: "Sign in to sync", className: "bg-attention-soft text-attention-text", icon: paths.offline },
   error: { text: "Sync failed", className: "bg-attention-soft text-attention-text", icon: paths.offline },
 };
 
-/** Offline, Syncing, Synced. "Synced" hides 1.5 s after a sync ends. */
+const arrivedText = (n: number) => `Synced · ${n} new ticket${n > 1 ? "s" : ""}`;
+
+/** Offline, Syncing, Up to date. The last one hides 1.5 s after a sync ends. */
 export function SyncPill() {
   const status = useSyncStatus();
   const pill = status === "idle" ? null : pills[status];
+  const text = status === "synced" && syncStatus.arrived() ? arrivedText(syncStatus.arrived()) : pill?.text;
   return (
     <div role="status" aria-live="polite" className="h-7">
       <AnimatePresence mode="wait">
@@ -71,7 +110,7 @@ export function SyncPill() {
             <span className={status === "syncing" ? "animate-spin" : ""}>
               <Icon d={pill.icon} size={14} width={2.8} />
             </span>
-            {pill.text}
+            {text}
           </motion.span>
         )}
       </AnimatePresence>
@@ -128,7 +167,7 @@ export function SheetHeader({ title, onCancel }: { title: string; onCancel: () =
 }
 
 /** Two buttons to confirm a destructive action. */
-export function Confirm({ text, title, action, onKeep, onConfirm }: { text: string; title?: string; action: string; onKeep: () => void; onConfirm: () => void }) {
+export function Confirm({ text, title, action, onKeep, onConfirm }: { text: string; title?: string; action: string; onKeep: () => void; onConfirm: () => unknown }) {
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-3">
       {title && <span className="text-[17px] font-semibold">{title}</span>}
@@ -137,10 +176,23 @@ export function Confirm({ text, title, action, onKeep, onConfirm }: { text: stri
         <button onClick={onKeep} className="h-12 rounded-xl bg-grouped text-[17px] font-semibold">
           Keep
         </button>
-        <button onClick={onConfirm} className="h-12 rounded-xl bg-[#d70015] text-[17px] font-semibold text-white">
+        <ActionButton onClick={onConfirm} className="flex h-12 items-center justify-center rounded-xl bg-[#d70015] text-[17px] font-semibold text-white">
           {action}
-        </button>
+        </ActionButton>
       </div>
     </motion.div>
+  );
+}
+
+/** A full-screen message with an action, for when the app cannot go on. */
+export function Message({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+  return (
+    <main className="flex flex-1 flex-col justify-end gap-8 bg-grouped px-6 pt-20 pb-12">
+      <div className="flex flex-1 flex-col justify-center gap-3 text-center">
+        <h1 className="text-[28px] font-bold tracking-tight">{title}</h1>
+        <p className="text-[17px] leading-snug text-secondary">{text}</p>
+      </div>
+      {children}
+    </main>
   );
 }

@@ -11,7 +11,7 @@ import { Editor } from "./editor";
 import { Settings } from "./settings";
 import { Ticket } from "./ticket";
 import { Trips } from "./trips";
-import { type Tab, TabBar } from "./ui";
+import { BigButton, Message, Spinner, type Tab, TabBar } from "./ui";
 
 type Sheet = { mode: "add"; date?: string } | { mode: "edit"; id: string } | null;
 
@@ -25,19 +25,42 @@ function EditSheet({ id, onClose, onOpen }: { id: string; onClose: () => void; o
 export function App() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [unreachable, setUnreachable] = useState(false);
   const [tab, setTab] = useState<Tab>("calendar");
   const [ticket, setTicket] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     storedUser().then((stored) => stored && setUser(stored));
-    checkUser().then((current) => (current ? setUser(current) : router.replace("/sign-in")));
-  }, [router]);
+    checkUser().then(
+      (current) => (current ? setUser(current) : router.replace("/sign-in")),
+      () => setUnreachable(true),
+    );
+  }, [router, attempt]);
 
   const userId = user?.id;
   useEffect(() => (userId ? startSyncTriggers() : undefined), [userId]);
 
-  if (!user) return null;
+  if (!user && unreachable)
+    return (
+      <Message title="Can't reach the server" text="Check your internet connection and try again.">
+        <BigButton
+          onClick={() => {
+            setUnreachable(false);
+            setAttempt(attempt + 1);
+          }}
+        >
+          Try again
+        </BigButton>
+      </Message>
+    );
+  if (!user)
+    return (
+      <div className="flex flex-1 items-center justify-center text-secondary" role="status" aria-label="Loading">
+        <Spinner size={28} />
+      </div>
+    );
   const open = (id: string) => {
     setSheet(null);
     setTicket(id);
@@ -60,7 +83,7 @@ export function App() {
             transition={{ type: "spring", damping: 32, stiffness: 320 }}
             className="absolute inset-0 z-30 flex flex-col"
           >
-            <Ticket id={ticket} onBack={() => setTicket(null)} onEdit={() => setSheet({ mode: "edit", id: ticket })} />
+            <Ticket id={ticket} from={tab === "trips" ? "trips" : "calendar"} onBack={() => setTicket(null)} onEdit={() => setSheet({ mode: "edit", id: ticket })} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -70,3 +93,4 @@ export function App() {
     </div>
   );
 }
+

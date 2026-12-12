@@ -7,6 +7,8 @@ import { applyPatch, db, getMeta, type LocalBooking, type Op, setMeta, sha256 } 
 export type SyncStatus = "idle" | "syncing" | "synced" | "offline" | "signed-out" | "error";
 
 let status: SyncStatus = "idle";
+/** Tickets the last sync brought from other devices, for "Synced · 1 new ticket". */
+let arrived = 0;
 const listeners = new Set<() => void>();
 
 function setStatus(next: SyncStatus) {
@@ -17,6 +19,7 @@ function setStatus(next: SyncStatus) {
 /** For `useSyncExternalStore`. */
 export const syncStatus = {
   get: () => status,
+  arrived: () => arrived,
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -53,6 +56,7 @@ export function requestSync(): Promise<void> {
 async function run() {
   if (!navigator.onLine) return setStatus("offline");
   setStatus("syncing");
+  arrived = 0;
   try {
     await push();
     await pull();
@@ -203,7 +207,11 @@ async function pull() {
     check(response);
     if (!data) throw new ServerError(String(response.status));
     await db.transaction("rw", [db.bookings, db.outbox, db.files, db.meta], async () => {
-      for (const booking of data.changed) await rebase(booking);
+      for (const booking of data.changed) {
+        const known = (await db.bookings.get(booking.id)) || (await db.outbox.where("bookingId").equals(booking.id).count());
+        if (!known) arrived++;
+        await rebase(booking);
+      }
       for (const id of data.deleted) await forget(id);
       await setMeta("cursor", data.nextCursor);
     });

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDistanceToNow, parseISO } from "date-fns";
+import { differenceInMinutes, format, isToday, parseISO } from "date-fns";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db, getMeta } from "@/lib/client/db";
@@ -8,7 +8,16 @@ import { sizeLabel } from "@/lib/client/format";
 import { useSyncStatus } from "@/lib/client/hooks";
 import { type User, signOut } from "@/lib/client/session";
 import { downloadAgain, requestSync } from "@/lib/client/sync";
-import { Card, Confirm, Icon, SectionTitle, paths } from "./ui";
+import { ActionButton, Card, Confirm, Icon, SectionTitle, Spinner, paths } from "./ui";
+
+/** "Just now", "2 min ago", "3 h ago", "10 Dec". */
+function ago(iso: string) {
+  const at = parseISO(iso);
+  const minutes = differenceInMinutes(new Date(), at);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  return isToday(at) ? `${Math.floor(minutes / 60)} h ago` : format(at, "d MMM");
+}
 
 const row = "flex min-h-[52px] items-center gap-3 border-b-[0.5px] border-separator last:border-b-0";
 
@@ -24,8 +33,8 @@ function ActionRow({ label, onRun }: { label: string; onRun: () => Promise<unkno
     <button onClick={run} disabled={state === "busy"} className={`${row} w-full text-left text-[17px] text-link`}>
       <span className="flex-1">{label}</span>
       {state === "busy" && (
-        <span className="animate-spin text-secondary">
-          <Icon d="M12 3a9 9 0 1 1-9 9" size={18} width={2.6} />
+        <span className="text-link">
+          <Spinner size={18} />
         </span>
       )}
       {state === "done" && <Icon d={paths.check} size={18} stroke="var(--color-brand)" width={3} />}
@@ -53,7 +62,7 @@ export function Settings({ user, onSignedOut }: { user: User; onSignedOut: () =>
     .toUpperCase();
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-grouped px-5 pt-[max(env(safe-area-inset-top),44px)] pb-8">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-grouped px-5 pt-[max(env(safe-area-inset-top),56px)] pb-8">
       <div className="flex flex-col gap-7">
         <h1 className="text-[34px] font-bold tracking-tight">Settings</h1>
 
@@ -73,7 +82,7 @@ export function Settings({ user, onSignedOut }: { user: User; onSignedOut: () =>
             <div className={row}>
               <span className="flex-1 text-[17px]">Last synced</span>
               <span className="text-[17px] text-secondary">
-                {status === "syncing" ? "Now" : info?.lastSynced ? formatDistanceToNow(parseISO(info.lastSynced), { addSuffix: true }) : "Never"}
+                {status === "syncing" ? "Syncing" : info?.lastSynced ? ago(info.lastSynced) : "Never"}
               </span>
             </div>
             <div className={row}>
@@ -117,9 +126,16 @@ export function Settings({ user, onSignedOut }: { user: User; onSignedOut: () =>
                 />
               </div>
             ) : (
-              <button onClick={() => setAskSignOut(true)} className={`${row} w-full text-left text-[17px] text-[#d70015]`}>
+              <ActionButton
+                onClick={async () => {
+                  if (info?.pending) return setAskSignOut(true);
+                  await signOut();
+                  onSignedOut();
+                }}
+                className={`${row} w-full text-left text-[17px] text-[#d70015]`}
+              >
                 Sign out
-              </button>
+              </ActionButton>
             )}
           </Card>
           <span className="px-4 text-[13px] text-secondary">Signing out removes tickets from this phone. They stay in your account.</span>

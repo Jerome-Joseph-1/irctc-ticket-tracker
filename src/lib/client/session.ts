@@ -9,20 +9,22 @@ export type User = components["schemas"]["User"];
 export const storedUser = () => getMeta<User>("user");
 
 /**
- * Asks the server who is signed in. Returns the stored user when offline, null when signed out.
+ * Asks the server who is signed in. Null only when the server says signed out.
+ * Offline or on a server error it returns the stored user, and throws when there is none.
  * A different user wipes this device first.
  */
 export async function checkUser(): Promise<User | null> {
-  try {
-    const { data } = await api.GET("/me");
-    if (!data) return null;
+  const { data, response } = await api.GET("/me").catch(() => ({ data: undefined, response: undefined }));
+  if (response?.status === 401) return null;
+  if (!data) {
     const stored = await storedUser();
-    if (stored && stored.id !== data.id) await wipeDevice();
-    await setMeta("user", data);
-    return data;
-  } catch {
-    return (await storedUser()) ?? null;
+    if (stored) return stored;
+    throw new Error("Could not reach the server");
   }
+  const stored = await storedUser();
+  if (stored && stored.id !== data.id) await wipeDevice();
+  await setMeta("user", data);
+  return data;
 }
 
 async function wipeDevice() {

@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Drawer } from "vaul";
 import { MAX_DOCUMENT_BYTES, bookingInput } from "@/lib/api/schemas";
 import { type LocalBooking, type Patch, sha256 } from "@/lib/client/db";
-import { longDayLabel, placeName, sizeLabel } from "@/lib/client/format";
+import { format, parseISO } from "date-fns";
+import { longDayLabel, personName, placeName, sizeLabel } from "@/lib/client/format";
 import { attachPdf, deleteBooking, findByDocument, removePdf, saveBooking } from "@/lib/client/store";
 import { readPdfText } from "@/lib/pdf-text";
 import { providers, readTicket } from "@/providers";
@@ -20,7 +21,8 @@ type Row = { key: number; source?: Traveller; name: string; age: string; gender:
 /** The kind for tickets typed in by hand: the first registered provider. */
 const DEFAULT_KIND = providers[0].kind;
 
-const placeText = (place: Place | null | undefined) => (place ? `${placeName(place)}${place.code ? ` (${place.code})` : ""}` : "");
+/** The station as shown in From and To. Unchanged text keeps the place as it was, code included. */
+const placeText = (place: Place | null | undefined) => placeName(place);
 
 function toPlace(text: string): Place | null {
   const match = /^(.+?)\s*\(([A-Za-z0-9]{1,8})\)$/.exec(text.trim());
@@ -28,13 +30,14 @@ function toPlace(text: string): Place | null {
   return text.trim() ? { name: text.trim().slice(0, 80) } : null;
 }
 
-const statusText = (t: Traveller) => t.currentStatus?.raw ?? t.bookingStatus?.raw ?? "";
+/** "CNF/B4/23/LOWER" → "CNF B4 23 LOWER" */
+const statusText = (t: Traveller) => (t.currentStatus?.raw ?? t.bookingStatus?.raw ?? "").replaceAll("/", " ");
 
 let rowKey = 0;
 const toRow = (t?: Traveller): Row => ({
   key: rowKey++,
   source: t,
-  name: t?.name ?? "",
+  name: personName(t?.name),
   age: t?.age?.toString() ?? "",
   gender: t?.gender ?? "",
   status: t ? statusText(t) : "",
@@ -47,7 +50,7 @@ function toTraveller(row: Row): Traveller {
   return {
     ...(row.source && unchangedStatus ? { bookingStatus: row.source.bookingStatus, currentStatus: row.source.currentStatus } : {}),
     ...(status && !unchangedStatus ? { currentStatus: { raw: status.slice(0, 40) } } : {}),
-    ...(row.name.trim() && { name: row.name.trim().slice(0, 80) }),
+    ...(row.name.trim() && { name: row.source?.name && row.name === personName(row.source.name) ? row.source.name : row.name.trim().slice(0, 80) }),
     age: row.age.trim() && Number.isInteger(age) ? age : null,
     gender: (row.gender || null) as Traveller["gender"],
   };
@@ -79,7 +82,8 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
   onOpenOther: (id: string) => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(booking ? { initial: booking } : null);
-  const [reading, setReading] = useState<string | null>(null);
+  /** The PDF being read, and the details once read: the user taps Continue to see them. */
+  const [reading, setReading] = useState<{ name: string; read?: Draft } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   async function choose(file: File | undefined) {
@@ -91,7 +95,7 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
       return onOpenOther(existing.id);
     }
     if (draft) return setDraft({ ...draft, file });
-    setReading(file.name);
+    setReading({ name: file.name });
     let read = null;
     try {
       read = readTicket(await readPdfText(await file.arrayBuffer()));
@@ -100,15 +104,14 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
     }
     if (!read) toast("Could not read this PDF. Fill in what you need.");
     const initial: LocalBooking = { id: crypto.randomUUID(), kind: DEFAULT_KIND, ...read, travelDate: read?.travelDate ?? date ?? null };
-    setReading(null);
-    setDraft({ initial, file, read: Object.fromEntries(Object.entries(read ?? {}).filter(([key]) => key !== "kind" && key !== "fieldSources")) });
+    setReading({ name: file.name, read: { initial, file, read: Object.fromEntries(Object.entries(read ?? {}).filter(([key]) => key !== "kind" && key !== "fieldSources")) } });
   }
 
   return (
     <Drawer.Root open onOpenChange={(open) => !open && onClose()}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/30" />
-        <Drawer.Content className="fixed inset-x-0 bottom-0 z-40 flex h-[96dvh] flex-col rounded-t-[14px] bg-grouped outline-none">
+        <Drawer.Overlay className="fixed inset-0 z-40 bg-[#c7c7cc]/80" />
+        <Drawer.Content className="fixed inset-x-0 top-[max(env(safe-area-inset-top),14px)] bottom-0 z-40 flex flex-col rounded-t-[14px] bg-grouped outline-none">
           <Drawer.Handle className="mt-1.5" />
           <Drawer.Title asChild>
             <div>
@@ -128,9 +131,9 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
                   <div className="flex w-full flex-col gap-3.5 px-3">
                     <h2 className="text-[26px] font-bold">Reading your ticket</h2>
                     <div className="h-2.5 overflow-hidden rounded-full bg-separator">
-                      <motion.div className="h-full origin-left rounded-full bg-brand" initial={{ scaleX: 0.05 }} animate={{ scaleX: 0.9 }} transition={{ duration: 1.4 }} />
+                      <motion.div className="h-full origin-left rounded-full bg-brand" initial={{ scaleX: 0.05 }} animate={{ scaleX: reading.read ? 1 : 0.9 }} transition={{ duration: reading.read ? 0.3 : 1.4 }} />
                     </div>
-                    <p className="truncate text-[17px] text-secondary">{reading}</p>
+                    <p className="truncate text-[17px] text-secondary">{reading.name}</p>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2 px-3">
@@ -139,6 +142,16 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
                   </div>
                 )}
               </div>
+              {reading?.read && (
+                <BigButton
+                  onClick={() => {
+                    setDraft(reading.read!);
+                    setReading(null);
+                  }}
+                >
+                  Continue
+                </BigButton>
+              )}
               {!reading && (
                 <>
                   <BigButton onClick={() => picker.current?.click()}>Choose PDF</BigButton>
@@ -257,18 +270,18 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved }: { draft: Draft; e
                     </button>
                   </div>
                   <TextField label="Name" value={row.name} onChange={(name) => update(row.key, { name })} placeholder="Full name" autoComplete="off" />
-                  <div className="grid grid-cols-[64px_72px_minmax(0,1fr)] gap-3">
+                  <div className="grid grid-cols-[64px_64px_minmax(0,1fr)] gap-3">
                     <TextField label="Age" value={row.age} onChange={(age) => update(row.key, { age: age.replace(/\D/g, "").slice(0, 3) })} inputMode="numeric" />
                     <label className="flex min-w-0 flex-col gap-1.5">
                       <span className="text-[15px] text-secondary">Sex</span>
-                      <select className={input} value={row.gender} onChange={(e) => update(row.key, { gender: e.target.value })}>
+                      <select className={`${input} appearance-none`} value={row.gender} onChange={(e) => update(row.key, { gender: e.target.value })}>
                         <option value="" />
                         <option value="M">M</option>
                         <option value="F">F</option>
                         <option value="T">T</option>
                       </select>
                     </label>
-                    <TextField label="Seat or status" value={row.status} onChange={(status) => update(row.key, { status })} placeholder="CNF/B4/23" autoCapitalize="characters" />
+                    <TextField label="Seat or status" value={row.status} onChange={(status) => update(row.key, { status })} placeholder="CNF B4 23" autoCapitalize="characters" />
                   </div>
                 </Card>
               </motion.div>
@@ -280,13 +293,13 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved }: { draft: Draft; e
           <div className="flex flex-col gap-6">
             <Card className="flex flex-col gap-3 p-4">
               <div className="flex items-center gap-3.5">
-                <span className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] ${hasPdf ? "bg-brand-soft" : "bg-separator"}`}>
-                  <Icon d={paths.pdf} size={22} stroke={hasPdf ? "var(--color-brand-text)" : "var(--color-secondary)"} />
+                <span className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] transition-colors ${hasPdf ? "bg-[#e6f0fc]" : "bg-grouped"}`}>
+                  <Icon d={paths.pdf} size={22} stroke={hasPdf ? "var(--color-link)" : "var(--color-secondary)"} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-[17px]">{file ? file.name : hasPdf ? "Ticket PDF" : "No PDF"}</span>
                   <span className="text-[15px] text-secondary">
-                    {file ? `${sizeLabel(file.size)} · Saved when you tap Save` : initial.document ? sizeLabel(initial.document.sizeBytes) : "The trip details stay without it"}
+                    {file ? `${sizeLabel(file.size)} · Saved when you tap Save` : initial.document ? `Added ${format(parseISO(initial.document.uploadedAt), "d MMM")}` : "Trip details are kept"}
                   </span>
                 </span>
               </div>
@@ -304,7 +317,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved }: { draft: Draft; e
               ) : (
                 <div className="grid grid-cols-2 gap-3">
                   <button onClick={onPickPdf} className={`h-12 rounded-xl bg-grouped text-[17px] font-semibold text-link ${initial.document && !file ? "" : "col-span-2"}`}>
-                    {hasPdf ? "Replace PDF" : "Add PDF"}
+                    {hasPdf ? "Replace" : "Add PDF"}
                   </button>
                   {initial.document && !file && (
                     <button onClick={() => setAsk("remove-pdf")} className="h-12 rounded-xl bg-grouped text-[17px] font-semibold text-[#d70015]">
