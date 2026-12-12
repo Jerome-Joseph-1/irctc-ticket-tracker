@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Provider } from "../types";
+import { parse } from "./parse";
 
 export const irctc: Provider = {
   kind: "rail.in.irctc",
@@ -10,4 +11,5 @@ export const irctc: Provider = {
     bookedAt: z.string().max(40).nullish(),
     startDate: z.iso.date().nullish(),
   }),
+  parse,
 };
