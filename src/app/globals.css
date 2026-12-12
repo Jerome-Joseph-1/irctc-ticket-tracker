@@ -31,7 +31,7 @@ body {
   color: var(--color-label);
 }
 
-/* Phone-width column: the whole app, and every sheet, so wide screens get a centred phone layout. */
+/* Phone-width column for every sheet, and for the whole app below 1024 px: tablets get a centred phone layout. */
 @utility app-column {
   margin-inline: auto;
   width: 100%;

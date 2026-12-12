@@ -2,11 +2,11 @@
 
 import { format, parseISO } from "date-fns";
 import { motion, useMotionValue, useTransform } from "motion/react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Drawer } from "vaul";
 import type { LocalBooking } from "@/lib/client/db";
 import { isConfirmed, placeName, routeLabel } from "@/lib/client/format";
-import { useBookings } from "@/lib/client/hooks";
+import { useBookings, useDesktop } from "@/lib/client/hooks";
 import { requestSync } from "@/lib/client/sync";
 import { todayInIndia } from "@/lib/dates";
 import { tone } from "./calendar";
@@ -37,7 +37,7 @@ function inFilters(b: LocalBooking, f: Filters, today: string) {
 }
 
 const chip = (on: boolean) =>
-  `flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold whitespace-nowrap ${on ? "bg-label text-white" : "bg-white text-label"}`;
+  `flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold whitespace-nowrap lg:h-8 lg:px-3 lg:text-sm ${on ? "bg-label text-white" : "bg-white text-label lg:border lg:border-separator"}`;
 
 function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
   return (
@@ -48,9 +48,13 @@ function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () 
   );
 }
 
-/** Tickets without a date first, then by month: upcoming only unless "Including past" or a date filter is on. */
-export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
+/**
+ * Tickets without a date first, then by month: upcoming only unless "Including past" or a date filter is on.
+ * On wide screens the list sits beside `detail` of the `selected` trip, or of the first one.
+ */
+export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => void; selected?: string | null; detail?: (id: string) => ReactNode }) {
   const bookings = useBookings();
+  const desktop = useDesktop();
   const today = todayInIndia();
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<Filters>(NONE);
@@ -88,6 +92,113 @@ export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
     pull.set(0);
   };
 
+  const sheetView = sheet && (
+    <FilterSheet
+      kind={sheet}
+      filters={filters}
+      trains={[...new Map((bookings ?? []).filter((b) => b.serviceNumber).map((b) => [b.serviceNumber!, routeLabel(b)])).entries()]}
+      today={today}
+      onApply={(next) => {
+        setFilters(next);
+        setSheet(null);
+      }}
+      onClose={() => setSheet(null)}
+    />
+  );
+  const empty = bookings && !groups.length && (
+    <div className="flex flex-col items-center gap-3 py-12 text-center">
+      <span className="text-xl font-bold">{q || anyFilter || bookings.length ? "No trips found" : "No trips yet"}</span>
+      {(q || anyFilter) && (
+        <button onClick={clear} className="h-11 px-4 text-[17px] text-link">
+          Clear filters
+        </button>
+      )}
+    </div>
+  );
+  const search = (
+    <label className="flex h-11 items-center gap-2 rounded-xl bg-[#e3e3e8] px-3 text-secondary lg:h-10 lg:rounded-[10px]">
+      <Icon d={paths.search} size={18} width={2.4} />
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        aria-label="Search by train, station or PNR"
+        placeholder="Train, station or PNR"
+        className="h-10 min-w-0 flex-1 bg-transparent text-[17px] text-label outline-none lg:text-[15px]"
+      />
+    </label>
+  );
+  const chips = (
+    <>
+      <Chip on={filters.past} label={filters.past ? "Including past" : "Upcoming"} onClick={() => setFilters({ ...filters, past: !filters.past })} />
+      <Chip
+        on={filters.trains.length > 0}
+        label={filters.trains.length === 1 ? `Train ${filters.trains[0]}` : filters.trains.length ? `${filters.trains.length} trains` : "Train"}
+        onClick={() => setSheet("train")}
+      />
+      <Chip
+        on={filters.date !== null}
+        label={filters.date ? `${DATE_WORDS[filters.date.mode]} ${format(parseISO(filters.date.date), "d MMM")}` : "Date"}
+        onClick={() => setSheet("date")}
+      />
+      {anyFilter && (
+        <button onClick={() => setFilters(NONE)} className="h-10 shrink-0 px-2 text-[15px] text-link lg:h-8">
+          Clear
+        </button>
+      )}
+    </>
+  );
+
+  if (desktop) {
+    const current = found.some((b) => b.id === selected) ? selected! : found[0]?.id;
+    return (
+      <div className="flex min-h-0 flex-1">
+        <section aria-label="Trips" className="flex w-[400px] shrink-0 flex-col border-r border-separator bg-white">
+          <div className="flex flex-col gap-3 px-5 pt-5 pb-3">
+            <h1 className="text-[28px] font-extrabold tracking-tight">Trips</h1>
+            {search}
+            <div className="flex flex-wrap gap-2">{chips}</div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+            {groups.map((group) => (
+              <section key={group.title}>
+                <h2 className="px-2 pt-3.5 pb-1.5 text-[13px] font-bold tracking-wide text-secondary uppercase">{group.title}</h2>
+                {group.items.map((b) => {
+                  const date = b.travelDate ? parseISO(b.travelDate) : null;
+                  const past = Boolean(b.travelDate && b.travelDate < today);
+                  const waiting = !past && !isConfirmed(b);
+                  return (
+                    <button
+                      key={b.id}
+                      onClick={() => onOpen(b.id)}
+                      aria-current={b.id === current ? "true" : undefined}
+                      className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left ${b.id === current ? "bg-[#e6f0fc]" : "hover:bg-[#f7f7fa]"}`}
+                    >
+                      <span className="flex w-11 shrink-0 flex-col items-center">
+                        <span className={`text-[11px] font-bold uppercase ${b.travelDate === today ? "text-today" : "text-secondary"}`}>{date ? format(date, "EEE") : "—"}</span>
+                        <span className={`text-xl font-extrabold ${past ? "text-[#8e8e93]" : ""}`}>{date ? format(date, "d") : "?"}</span>
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className={`truncate text-base font-semibold ${past ? "text-secondary" : ""}`}>{routeLabel(b)}</span>
+                        <span className={`text-sm tabular-nums ${waiting ? "text-attention-text" : "text-secondary"}`}>
+                          {[waiting && "Waiting", b.serviceNumber, b.departureTime].filter(Boolean).join(" · ") || "No details yet"}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </section>
+            ))}
+            {empty}
+          </div>
+        </section>
+        <section aria-label="Selected trip" className="flex min-w-0 flex-1 flex-col">
+          {current && detail?.(current)}
+        </section>
+        {sheetView}
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-grouped">
       <div className="flex flex-col gap-3.5 px-5 pt-[max(env(safe-area-inset-top),56px)] pb-3">
@@ -95,33 +206,9 @@ export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
           <h1 className="text-[34px] font-bold tracking-tight">Trips</h1>
           <SyncPill />
         </div>
-        <label className="flex h-11 items-center gap-2 rounded-xl bg-[#e3e3e8] px-3 text-secondary">
-          <Icon d={paths.search} size={18} width={2.4} />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            aria-label="Search by train, station or PNR"
-            placeholder="Train, station or PNR"
-            className="h-10 min-w-0 flex-1 bg-transparent text-[17px] text-label outline-none"
-          />
-        </label>
+        {search}
         <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
-          <Chip on={filters.past} label={filters.past ? "Including past" : "Upcoming"} onClick={() => setFilters({ ...filters, past: !filters.past })} />
-          <Chip
-            on={filters.trains.length > 0}
-            label={filters.trains.length === 1 ? `Train ${filters.trains[0]}` : filters.trains.length ? `${filters.trains.length} trains` : "Train"}
-            onClick={() => setSheet("train")}
-          />
-          <Chip
-            on={filters.date !== null}
-            label={filters.date ? `${DATE_WORDS[filters.date.mode]} ${format(parseISO(filters.date.date), "d MMM")}` : "Date"}
-            onClick={() => setSheet("date")}
-          />
-          {anyFilter && (
-            <button onClick={() => setFilters(NONE)} className="h-10 shrink-0 px-2 text-[15px] text-link">
-              Clear
-            </button>
-          )}
+          {chips}
         </div>
       </div>
 
@@ -159,31 +246,10 @@ export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
             })}
           </section>
         ))}
-        {bookings && !groups.length && (
-          <div className="flex flex-col items-center gap-3 py-12 text-center">
-            <span className="text-xl font-bold">{q || anyFilter || bookings.length ? "No trips found" : "No trips yet"}</span>
-            {(q || anyFilter) && (
-              <button onClick={clear} className="h-11 px-4 text-[17px] text-link">
-                Clear filters
-              </button>
-            )}
-          </div>
-        )}
+        {empty}
       </div>
 
-      {sheet && (
-        <FilterSheet
-          kind={sheet}
-          filters={filters}
-          trains={[...new Map((bookings ?? []).filter((b) => b.serviceNumber).map((b) => [b.serviceNumber!, routeLabel(b)])).entries()]}
-          today={today}
-          onApply={(next) => {
-            setFilters(next);
-            setSheet(null);
-          }}
-          onClose={() => setSheet(null)}
-        />
-      )}
+      {sheetView}
     </div>
   );
 }

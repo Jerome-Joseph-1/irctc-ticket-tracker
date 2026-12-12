@@ -1,10 +1,14 @@
 import type { TextItem } from "@/providers/types";
 
-/** Positioned text of a PDF, read on the device. `y` grows downwards and pages stack. */
-export async function readPdfText(data: ArrayBuffer): Promise<TextItem[]> {
+async function open(data: ArrayBuffer) {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).href;
-  const task = pdfjs.getDocument({ data });
+  return pdfjs.getDocument({ data });
+}
+
+/** Positioned text of a PDF, read on the device. `y` grows downwards and pages stack. */
+export async function readPdfText(data: ArrayBuffer): Promise<TextItem[]> {
+  const task = await open(data);
   const doc = await task.promise;
   const items: TextItem[] = [];
   let top = 0;
@@ -19,4 +23,18 @@ export async function readPdfText(data: ArrayBuffer): Promise<TextItem[]> {
   }
   await task.destroy();
   return items;
+}
+
+/** Draws the first page of a PDF into `canvas`, sharp at `width` CSS pixels wide. */
+export async function drawFirstPage(data: ArrayBuffer, canvas: HTMLCanvasElement, width: number) {
+  const task = await open(data);
+  try {
+    const page = await (await task.promise).getPage(1);
+    const viewport = page.getViewport({ scale: (width * devicePixelRatio) / page.getViewport({ scale: 1 }).width });
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvas, viewport }).promise;
+  } finally {
+    await task.destroy();
+  }
 }

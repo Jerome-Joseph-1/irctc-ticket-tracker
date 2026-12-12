@@ -1,4 +1,4 @@
-import { format, parseISO } from "date-fns";
+import { differenceInMinutes, format, isToday, parseISO } from "date-fns";
 import { todayInIndia } from "@/lib/dates";
 import type { LocalBooking } from "./db";
 
@@ -50,4 +50,23 @@ export const pnrLabel = (pnr: string) => (/^\d{10}$/.test(pnr) ? pnr.replace(/(\
 
 export function sizeLabel(bytes: number) {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** "Just now", "2 min ago", "3 h ago", "10 Dec". */
+export function ago(iso: string) {
+  const at = parseISO(iso);
+  const minutes = differenceInMinutes(new Date(), at);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  return isToday(at) ? `${Math.floor(minutes / 60)} h ago` : format(at, "d MMM");
+}
+
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** "15h 57m" from departure to arrival, across days. */
+export function duration(b: LocalBooking) {
+  if (!b.departureTime || !b.arrivalTime) return "";
+  const total = (b.arrivalDayOffset ?? 0) * 1440 + minutes(b.arrivalTime) - minutes(b.departureTime);
+  if (total <= 0) return "";
+  return `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, "0")}m`;
 }

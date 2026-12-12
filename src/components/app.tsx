@@ -3,14 +3,16 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useBooking } from "@/lib/client/hooks";
+import { useBooking, useDesktop } from "@/lib/client/hooks";
 import { type User, checkUser, storedUser } from "@/lib/client/session";
 import { startSyncTriggers } from "@/lib/client/sync";
 import { Archive } from "./archive";
 import { Calendar } from "./calendar";
+import { DesktopCalendar } from "./calendar-desktop";
 import { Editor } from "./editor";
 import { NextTrip } from "./next-trip";
 import { Settings } from "./settings";
+import { Sidebar } from "./sidebar";
 import { Ticket } from "./ticket";
 import { Trips } from "./trips";
 import { BigButton, Message, Splash, type Tab, TabBar } from "./ui";
@@ -31,6 +33,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>("calendar");
   const [ticket, setTicket] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(location.search).get("ticket")));
   const [sheet, setSheet] = useState<Sheet>(null);
+  const desktop = useDesktop();
 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -80,6 +83,46 @@ export function App() {
     setTicket(id);
   };
 
+  const sheets = (
+    <>
+      {sheet?.mode === "add" && <Editor date={sheet.date} onClose={() => setSheet(null)} onSaved={open} onOpenOther={open} />}
+      {sheet?.mode === "edit" && <EditSheet id={sheet.id} onClose={() => setSheet(null)} onOpen={open} />}
+    </>
+  );
+  const ticketView = (id: string, pane?: boolean) => (
+    <Ticket id={id} pane={pane} from={tab === "settings" ? "calendar" : tab} onBack={() => setTicket(null)} onEdit={() => setSheet({ mode: "edit", id })} />
+  );
+
+  // Wide screens: a sidebar for the tabs, and a ticket opens in place of the tab (Trips shows it beside its list).
+  if (desktop)
+    return (
+      <div className="flex h-full overflow-hidden bg-grouped">
+        <Sidebar
+          tab={tab}
+          onTab={(next) => {
+            setTab(next);
+            setTicket(null);
+          }}
+          onAdd={() => setSheet({ mode: "add" })}
+          onOpen={open}
+        />
+        <main className="relative flex min-w-0 flex-1 flex-col">
+          {tab === "trips" ? (
+            <Trips onOpen={open} selected={ticket} detail={(id) => ticketView(id, true)} />
+          ) : ticket ? (
+            ticketView(ticket)
+          ) : (
+            <>
+              {tab === "calendar" && <DesktopCalendar onOpen={open} onAdd={(date) => setSheet({ mode: "add", date })} />}
+              {tab === "archive" && <Archive onOpen={open} />}
+              {tab === "settings" && <Settings user={user} onSignedOut={() => router.replace("/sign-in")} />}
+            </>
+          )}
+        </main>
+        {sheets}
+      </div>
+    );
+
   return (
     <div className="relative flex h-full flex-col overflow-hidden">
       {tab === "calendar" && <Calendar onOpen={open} onAdd={(date) => setSheet({ mode: "add", date })} />}
@@ -99,13 +142,12 @@ export function App() {
             transition={{ type: "spring", damping: 32, stiffness: 320 }}
             className="absolute inset-0 z-30 flex flex-col"
           >
-            <Ticket id={ticket} from={tab === "settings" ? "calendar" : tab} onBack={() => setTicket(null)} onEdit={() => setSheet({ mode: "edit", id: ticket })} />
+            {ticketView(ticket)}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {sheet?.mode === "add" && <Editor date={sheet.date} onClose={() => setSheet(null)} onSaved={open} onOpenOther={open} />}
-      {sheet?.mode === "edit" && <EditSheet id={sheet.id} onClose={() => setSheet(null)} onOpen={open} />}
+      {sheets}
     </div>
   );
 }

@@ -11,8 +11,8 @@ import { DaysView, WeekView, YearView } from "./calendar-views";
 import { BigButton, Icon, SyncPill, paths } from "./ui";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
-const VIEWS = ["Day", "3 Days", "Week", "Month", "Year"] as const;
-type View = (typeof VIEWS)[number];
+export const VIEWS = ["Day", "3 Days", "Week", "Month", "Year"] as const;
+export type View = (typeof VIEWS)[number];
 
 /** Green upcoming, orange waiting (RAC or waitlist), grey past. */
 export function tone(booking: LocalBooking, today: string) {
@@ -48,17 +48,10 @@ export function TicketRow({ booking, today, onOpen }: { booking: LocalBooking; t
   );
 }
 
-export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAdd: (date?: string) => void }) {
+/** Tickets by travel date, and the months the calendar covers: from the first trip (or 3 months back) to a year past the last. */
+export function useCalendarDays() {
   const bookings = useBookings();
   const today = todayInIndia();
-  const [selected, setSelected] = useState<string | null>(null);
-  const [range, setRange] = useState(7);
-  const [scrolledAway, setScrolledAway] = useState(false);
-  const [view, setView] = useState<View>("Month");
-  /** The month to show when the Month view opens, from a tap in the Year view. */
-  const [openMonth, setOpenMonth] = useState<string | null>(null);
-  const [todaySignal, setTodaySignal] = useState(0);
-  const scroller = useRef<HTMLDivElement>(null);
 
   const byDay = useMemo(() => {
     const map = new Map<string, LocalBooking[]>();
@@ -75,6 +68,19 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
     for (let m = first; m <= last; m = addMonths(m, 1)) list.push(m);
     return list;
   }, [byDay, today]);
+  return { bookings, today, byDay, months };
+}
+
+export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAdd: (date?: string) => void }) {
+  const { bookings, today, byDay, months } = useCalendarDays();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [range, setRange] = useState(7);
+  const [scrolledAway, setScrolledAway] = useState(false);
+  const [view, setView] = useState<View>("Month");
+  /** The month to show when the Month view opens, from a tap in the Year view. */
+  const [openMonth, setOpenMonth] = useState<string | null>(null);
+  const [todaySignal, setTodaySignal] = useState(0);
+  const scroller = useRef<HTMLDivElement>(null);
 
   const scrollTo = (selector: string, smooth: boolean, offset = 8) => {
     const el = scroller.current?.querySelector<HTMLElement>(selector);

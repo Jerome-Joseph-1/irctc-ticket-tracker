@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { placeName } from "@/lib/client/format";
-import { useBookings } from "@/lib/client/hooks";
+import { useBookings, useNow } from "@/lib/client/hooks";
 import { instantInIndia } from "@/lib/dates";
 import { Icon, paths } from "./ui";
 
@@ -19,11 +18,7 @@ function leavesIn(ms: number) {
 /** A trip leaving within 12 hours, from this device's store, so it shows without a network. */
 export function NextTrip({ onOpen }: { onOpen: (id: string) => void }) {
   const bookings = useBookings();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useNow();
 
   const trip = bookings
     ?.map((b) => ({ b, at: b.travelDate && b.departureTime ? instantInIndia(b.travelDate, b.departureTime).getTime() : NaN }))

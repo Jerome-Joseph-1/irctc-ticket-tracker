@@ -82,6 +82,7 @@ export const paths = {
   offline: "M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M3 3l18 18",
   archive: "M4.5 4h15A1.5 1.5 0 0 1 21 5.5v2A1.5 1.5 0 0 1 19.5 9h-15A1.5 1.5 0 0 1 3 7.5v-2A1.5 1.5 0 0 1 4.5 4zM5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5",
+  trash: "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
 };
 
 const pills = {
@@ -134,7 +135,7 @@ export const SectionTitle = ({ children }: { children: ReactNode }) => (
 
 export type Tab = "calendar" | "trips" | "archive" | "settings";
 
-const tabs: { id: Tab; label: string; icon: string }[] = [
+export const tabs: { id: Tab; label: string; icon: string }[] = [
   { id: "calendar", label: "Calendar", icon: paths.calendar },
   { id: "trips", label: "Trips", icon: paths.list },
   { id: "archive", label: "Archive", icon: paths.archive },

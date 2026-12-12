@@ -4,7 +4,8 @@ import { TZDate } from "@date-fns/tz";
 import { addDays, addMonths, endOfMonth, format, parseISO, startOfWeek } from "date-fns";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LocalBooking } from "@/lib/client/db";
-import { routeLabel } from "@/lib/client/format";
+import { placeName, routeLabel } from "@/lib/client/format";
+import { plusDays } from "@/lib/dates";
 import { tone } from "./calendar";
 
 /** What every view gets: tickets by day, the days it covers, and how to talk back to the calendar. */
@@ -151,7 +152,7 @@ function lanes(items: LocalBooking[]) {
 }
 
 /** Day and 3 Days: columns that page sideways over a 24-hour timeline. */
-export function DaysView({ columns, byDay, months, today, todaySignal, onAway, onOpen }: ViewProps & { columns: 1 | 3 }) {
+export function DaysView({ columns, byDay, months, today, todaySignal, onAway, onOpen }: ViewProps & { columns: 1 | 3 | 7 }) {
   const days = useMemo(() => allDays(months), [months]);
   const head = useRef<HTMLDivElement>(null);
   const across = useRef<HTMLDivElement>(null);
@@ -259,6 +260,20 @@ export function DaysView({ columns, byDay, months, today, todaySignal, onAway, o
                   </button>
                 );
               })}
+              {(byDay.get(plusDays(day, -1)) ?? [])
+                .filter((b) => b.arrivalDayOffset === 1 && b.arrivalTime)
+                .map((b) => {
+                  const t = tone(b, today);
+                  return (
+                    <button key={`${b.id}-arrives`} onClick={() => onOpen(b.id)} style={{ height: Math.max(HOUR, hours(b.arrivalTime)! * HOUR) }} className="absolute inset-x-0 top-0 p-0.5 text-left">
+                      <span style={{ background: t.bg, color: t.fg }} className="flex h-full flex-col gap-0.5 overflow-hidden rounded-lg px-2 py-1.5 opacity-80">
+                        <span className="text-[13px] font-bold tabular-nums">until {b.arrivalTime}</span>
+                        <span className="text-[13px] leading-tight font-semibold">{routeLabel(b)}</span>
+                        <span className="text-xs">Arrives {placeName(b.destination)}</span>
+                      </span>
+                    </button>
+                  );
+                })}
               {day === today && <span style={{ top: nowTop }} className="absolute inset-x-0 h-0.5 bg-today" />}
             </div>
           ))}

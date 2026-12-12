@@ -2,11 +2,12 @@
 
 import { DayPicker } from "@daypicker/react";
 import { addMonths, addYears, format, getDaysInMonth, parseISO, setMonth, startOfMonth } from "date-fns";
+import * as Popover from "@radix-ui/react-popover";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Drawer } from "vaul";
 import { plusYears, todayInIndia } from "@/lib/dates";
-import { BigButton, Icon, SheetHeader } from "./ui";
+import { BigButton, Icon, SheetHeader, paths } from "./ui";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -147,5 +148,82 @@ export function DatePicker({ value, onDone, onClose }: { value: string | null; o
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.NestedRoot>
+  );
+}
+
+/** Desktop: a calendar under the travel date field. `pdfDate` is the date the PDF gave, if any. */
+export function DatePopover({ value, pdfDate, onDone, children }: { value: string | null; pdfDate?: string | null; onDone: (date: string | null) => void; children: ReactNode }) {
+  const today = todayInIndia();
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState(value ?? today);
+  const [shown, setShown] = useState(() => startOfMonth(parseISO(date)));
+  const done = (next: string | null) => {
+    onDone(next);
+    setOpen(false);
+  };
+  const toggle = (next: boolean) => {
+    if (next) {
+      setDate(value ?? today);
+      setShown(startOfMonth(parseISO(value ?? today)));
+    }
+    setOpen(next);
+  };
+  const step = "flex size-8 items-center justify-center rounded-full bg-grouped text-link";
+
+  return (
+    <Popover.Root open={open} onOpenChange={toggle}>
+      <Popover.Trigger asChild>{children}</Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={8}
+          aria-label="Travel date"
+          className="z-50 flex w-80 flex-col gap-2.5 rounded-2xl border border-separator bg-white p-4 shadow-[0_16px_40px_rgba(0,0,0,0.18)] outline-none"
+        >
+          <div className="flex items-center gap-1">
+            <span className="flex-1 text-[17px] font-bold">{format(shown, "MMMM yyyy")}</span>
+            <button onClick={() => setShown(addMonths(shown, -1))} aria-label="Previous month" className={step}>
+              <Icon d={paths.back} size={16} width={2.6} />
+            </button>
+            <button onClick={() => setShown(addMonths(shown, 1))} aria-label="Next month" className={step}>
+              <Icon d={paths.chevron} size={16} width={2.6} />
+            </button>
+          </div>
+          <DayPicker
+            mode="single"
+            required
+            selected={parseISO(date)}
+            onSelect={(day) => setDate(format(day, "yyyy-MM-dd"))}
+            month={shown}
+            onMonthChange={setShown}
+            hideNavigation
+            formatters={{ formatWeekdayName: (day) => format(day, "EEEEE") }}
+            classNames={{
+              month_caption: "hidden",
+              month_grid: "w-full",
+              weekday: "pb-1 text-xs font-bold text-secondary",
+              day: "h-[38px] p-0 text-center text-sm font-medium",
+              day_button: "mx-auto flex size-9 items-center justify-center rounded-full transition-colors hover:bg-grouped",
+              selected: "font-extrabold [&>button]:bg-link! [&>button]:text-white",
+              today: "font-extrabold text-today",
+              outside: "text-[#aeaeb2]",
+            }}
+          />
+          {pdfDate && (
+            <span className="rounded-[10px] bg-attention-soft px-2.5 py-2 text-[13px] text-attention-text">
+              The PDF says {format(parseISO(pdfDate), "d MMM")}. Change it only if the PDF is wrong.
+            </span>
+          )}
+          <button onClick={() => done(date)} className="h-[38px] rounded-[10px] bg-link text-[15px] font-bold text-white">
+            Done
+          </button>
+          {value && (
+            <button onClick={() => done(null)} className="h-8 text-sm text-link">
+              No date yet
+            </button>
+          )}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

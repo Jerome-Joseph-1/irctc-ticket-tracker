@@ -46,34 +46,51 @@ export function SignInForm({ google, devLogin, error: initialError }: { google: 
     else setError(result.error.message ?? "Could not sign in");
   }
 
+  // Phone: one green column. Desktop: green hero on the left, sign-in panel on the right.
   return (
-    <main className="flex flex-1 flex-col gap-8 bg-brand px-6 pt-20 pb-12 text-white">
-      <div className="flex flex-1 items-center justify-center">
-        <div className="flex size-[200px] items-center justify-center rounded-full bg-white/15">
-          <Icon d={paths.trainFront} size={112} width={1.6} />
+    <main className="flex flex-1 flex-col gap-8 bg-brand px-6 pt-20 pb-12 text-white lg:flex-row lg:gap-0 lg:bg-white lg:p-0 lg:text-label">
+      <section className="contents lg:flex lg:flex-[1.1] lg:flex-col lg:justify-center lg:gap-8 lg:bg-brand lg:p-16 lg:text-white">
+        <div className="flex flex-1 items-center justify-center lg:flex-none lg:justify-start">
+          <div className="flex size-[200px] items-center justify-center rounded-full bg-white/15 lg:size-[220px]">
+            <Icon d={paths.trainFront} size={112} width={1.6} />
+          </div>
         </div>
-      </div>
-      <div className="flex flex-col gap-3">
-        <h1 className="text-4xl leading-tight font-extrabold tracking-tight">Your train tickets, always with you</h1>
-        <p className="text-xl font-bold">Even without internet.</p>
-      </div>
+        <div className="flex flex-col gap-3 lg:max-w-[520px] lg:gap-3.5">
+          <h1 className="text-4xl leading-tight font-extrabold tracking-tight lg:text-[52px] lg:leading-[1.05]">Your train tickets, always with you</h1>
+          <p className="text-xl font-bold lg:text-2xl">Even without internet.</p>
+        </div>
+      </section>
 
-      {error && (
-        <p role="alert" className="rounded-2xl bg-white px-4 py-3.5 text-[15px] leading-snug font-semibold text-danger">
-          {error}
-        </p>
-      )}
+      <section className="contents lg:flex lg:flex-1 lg:items-center lg:justify-center lg:p-12">
+        <div className="contents lg:flex lg:w-full lg:max-w-[380px] lg:flex-col lg:gap-6">
+          <span aria-hidden className="hidden size-[52px] items-center justify-center rounded-[14px] bg-brand text-white lg:flex">
+            <Icon d={paths.trainFront} size={30} width={1.8} />
+          </span>
+          <div className="hidden flex-col gap-2 lg:flex">
+            <h2 className="text-[30px] font-extrabold tracking-tight">Sign in</h2>
+            <p className="leading-normal text-secondary">Add your IRCTC e-tickets once. They show on your calendar and open on every device, online or not.</p>
+          </div>
 
-      {google && (
-        <BigButton onClick={signInGoogle} className="gap-3 bg-white! text-label! shadow-[0_4px_0_var(--color-brand-edge)]!">
-          <span className="flex size-[26px] items-center justify-center rounded-full border-2 border-label text-sm font-extrabold">G</span>
-          Continue with Google
-        </BigButton>
-      )}
+          {error && (
+            <p role="alert" className="rounded-2xl bg-white px-4 py-3.5 text-[15px] leading-snug font-semibold text-danger lg:bg-[#fdecec]">
+              {error}
+            </p>
+          )}
 
-      {devLogin && (
-        <DevForm onSubmit={signInDev} />
-      )}
+          {google && (
+            <BigButton
+              onClick={signInGoogle}
+              className="gap-3 bg-white! text-label! shadow-[0_4px_0_var(--color-brand-edge)]! lg:h-14 lg:rounded-[14px] lg:border-2 lg:border-label lg:text-lg lg:shadow-[0_4px_0_var(--color-label)]!"
+            >
+              <span className="flex size-[26px] items-center justify-center rounded-full border-2 border-label text-sm font-extrabold">G</span>
+              Continue with Google
+            </BigButton>
+          )}
+          <span className="hidden text-[13px] leading-normal text-secondary lg:block">Only you can open the PDFs you add.</span>
+
+          {devLogin && <DevForm onSubmit={signInDev} />}
+        </div>
+      </section>
     </main>
   );
 }
@@ -92,7 +109,7 @@ function DevForm({ onSubmit }: { onSubmit: (event: FormEvent<HTMLFormElement>) =
     }
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-white p-4 text-label">
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-white p-4 text-label lg:border lg:border-separator">
       <p className="text-[15px] text-secondary">Local development sign-in</p>
       <input name="username" required placeholder="Username" autoComplete="username" className="h-12 rounded-xl bg-grouped px-4 text-[17px]" />
       <input name="password" type="password" required minLength={8} placeholder="Password (8+ characters)" autoComplete="current-password"
