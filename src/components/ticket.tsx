@@ -4,7 +4,7 @@ import { format, parseISO } from "date-fns";
 import { useLiveQuery } from "dexie-react-hooks";
 import { toast } from "sonner";
 import { db } from "@/lib/client/db";
-import { dayLabel, duration, isConfirmed, personName, placeName, pnrLabel, routeLabel, seatLabel } from "@/lib/client/format";
+import { dayLabel, duration, isConfirmed, statusWord, personName, placeName, pnrLabel, routeLabel, seatLabel } from "@/lib/client/format";
 import { useBooking, useDesktop, useHasFile } from "@/lib/client/hooks";
 import { openPdf } from "@/lib/client/platform";
 import { plusDays, todayInIndia } from "@/lib/dates";
@@ -61,13 +61,13 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
     const buttons = (
       <>
         <span className="flex-1" />
-        <button onClick={onEdit} className="flex h-10 items-center rounded-xl border border-separator bg-white px-4 text-[15px] font-semibold">
+        <button onClick={onEdit} className="flex h-10 shrink-0 items-center rounded-xl border border-separator bg-white px-4 text-[15px] font-semibold">
           Edit
         </button>
         {sha && (
           <button
             onClick={open}
-            className="flex h-10 items-center gap-2 rounded-xl bg-link px-[18px] text-[15px] font-bold text-white shadow-[0_4px_0_var(--color-link-edge)] transition-[translate,box-shadow] duration-75 active:translate-y-1 active:shadow-none"
+            className="flex h-10 shrink-0 items-center gap-2 rounded-xl bg-link px-[18px] text-[15px] font-bold text-white shadow-[0_4px_0_var(--color-link-edge)] transition-[translate,box-shadow] duration-75 active:translate-y-1 active:shadow-none"
           >
             <Icon d={paths.pdf} size={18} />
             Open Ticket
@@ -76,11 +76,11 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
       </>
     );
     const facts = (list: [string, string | null | undefined, boolean?][]) => (
-      <div className="grid grid-cols-4 gap-4 border-t border-separator pt-[18px]">
+      <div className="grid grid-cols-[repeat(4,minmax(max-content,1fr))] gap-4 border-t border-separator pt-[18px]">
         {list.map(([label, value, attention]) => (
           <div key={label} className={fact}>
             <span className={factLabel}>{label}</span>
-            <span className={`truncate text-[17px] font-semibold tabular-nums ${attention ? "text-attention-text" : ""}`}>{value || "—"}</span>
+            <span className={`text-[17px] font-semibold whitespace-nowrap tabular-nums ${attention ? "text-attention-text" : ""}`}>{value || "—"}</span>
           </div>
         ))}
       </div>
@@ -90,10 +90,10 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
     if (pane)
       return (
         <div className="flex min-h-0 flex-1 flex-col">
-          <header className="flex flex-wrap items-center gap-3 px-7 pt-5 pb-3">
+          <header className="flex max-w-[816px] items-center gap-3 px-7 pt-5 pb-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="text-sm text-secondary">{[date, booking.serviceNumber].filter(Boolean).join(" · ")}</span>
-              <h2 className="text-[26px] font-extrabold tracking-tight">{routeLabel(booking)}</h2>
+              <h2 className="text-[22px] font-extrabold tracking-tight xl:text-[26px]">{routeLabel(booking)}</h2>
             </div>
             {buttons}
           </header>
@@ -115,7 +115,7 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
                   ["Train", booking.serviceNumber],
                   ["Class", booking.travelClass],
                   ["PNR", booking.reference && pnrLabel(booking.reference)],
-                  ["Status", people.length ? (isConfirmed(booking) ? "CNF" : "Waitlist") : null, !isConfirmed(booking)],
+                  ["Status", people.length ? statusWord(booking) : null, !isConfirmed(booking)],
                 ])}
               </section>
               {!!people.length && (
@@ -138,14 +138,14 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
     const took = [duration(booking), stops?.mine && `${stops.leave - stops.board - 1} stops`].filter(Boolean).join(" · ");
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <header className="flex flex-col gap-2 px-7 pt-5 pb-2">
+        <header className="flex max-w-[1176px] flex-col gap-2 px-7 pt-5 pb-2">
           <button onClick={onBack} className="flex w-fit items-center gap-1 text-[15px] font-semibold text-link">
             <Icon d={paths.back} size={16} width={2.6} />
             {backLabel}
           </button>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-3">
             <h1 className="min-w-0 text-[30px] font-extrabold tracking-tight">{routeLabel(booking)}</h1>
-            {when && <span className="rounded-[10px] bg-brand-soft px-2.5 py-1 text-[13px] font-bold text-brand-text">{when}</span>}
+            {when && <span className="shrink-0 rounded-[10px] bg-brand-soft px-2.5 py-1 text-[13px] font-bold text-brand-text">{when}</span>}
             {buttons}
           </div>
         </header>

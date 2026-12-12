@@ -5,7 +5,7 @@ import { motion, useMotionValue, useTransform } from "motion/react";
 import { type ReactNode, useRef, useState } from "react";
 import { Drawer } from "vaul";
 import type { LocalBooking } from "@/lib/client/db";
-import { isConfirmed, placeName, routeLabel } from "@/lib/client/format";
+import { isConfirmed, statusWord, placeName, routeLabel } from "@/lib/client/format";
 import { useBookings, useDesktop } from "@/lib/client/hooks";
 import { requestSync } from "@/lib/client/sync";
 import { todayInIndia } from "@/lib/dates";
@@ -154,7 +154,7 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
     const current = found.some((b) => b.id === selected) ? selected! : found[0]?.id;
     return (
       <div className="flex min-h-0 flex-1">
-        <section aria-label="Trips" className="flex w-[400px] shrink-0 flex-col border-r border-separator bg-white">
+        <section aria-label="Trips" className="flex w-[320px] shrink-0 flex-col border-r xl:w-[400px] border-separator bg-white">
           <div className="flex flex-col gap-3 px-5 pt-5 pb-3">
             <h1 className="text-[28px] font-extrabold tracking-tight">Trips</h1>
             {search}
@@ -182,7 +182,7 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className={`truncate text-base font-semibold ${past ? "text-secondary" : ""}`}>{routeLabel(b)}</span>
                         <span className={`text-sm tabular-nums ${waiting ? "text-attention-text" : "text-secondary"}`}>
-                          {[waiting && "Waitlist", b.serviceNumber, b.departureTime].filter(Boolean).join(" · ") || "No details yet"}
+                          {[waiting && statusWord(b), b.serviceNumber, b.departureTime].filter(Boolean).join(" · ") || "No details yet"}
                         </span>
                       </span>
                     </button>

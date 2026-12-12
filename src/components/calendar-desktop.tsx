@@ -5,7 +5,7 @@ import { addDays, addMonths, format, parseISO, startOfMonth, startOfWeek } from 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { LocalBooking } from "@/lib/client/db";
-import { duration, isConfirmed, personName, placeName, pnrLabel, routeLabel, seatLabel } from "@/lib/client/format";
+import { duration, isConfirmed, statusWord, personName, placeName, pnrLabel, routeLabel, seatLabel } from "@/lib/client/format";
 import { useHasFile, useNow } from "@/lib/client/hooks";
 import { openPdf } from "@/lib/client/platform";
 import { plusDays } from "@/lib/dates";
@@ -14,13 +14,6 @@ import { hours, lanes, YearView } from "./calendar-views";
 import { Icon, paths } from "./ui";
 
 const ISO = "yyyy-MM-dd";
-
-/** "CNF", "RAC", "Waitlist": the first status that is not confirmed, else CNF. */
-function statusOf(b: LocalBooking) {
-  if (isConfirmed(b)) return "CNF";
-  const status = (b.travellers ?? []).find((t) => t.currentStatus?.status && t.currentStatus.status !== "CNF")?.currentStatus?.status ?? "";
-  return status === "WL" ? "Waitlist" : status;
-}
 
 const seatOf = (t: NonNullable<LocalBooking["travellers"]>[number]) => seatLabel(t.currentStatus ?? t.bookingStatus).replace("CNF · ", "");
 const arrivalDay = (b: LocalBooking) => (b.travelDate && b.arrivalDayOffset ? format(parseISO(plusDays(b.travelDate, b.arrivalDayOffset)), " EEE") : "");
@@ -40,7 +33,7 @@ function TripCard({ b, today, onOpen }: { b: LocalBooking; today: string; onOpen
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-[17px] font-bold">{routeLabel(b)}</span>
-          <span className="text-sm text-secondary">{[b.serviceNumber, b.travelClass, statusOf(b)].filter(Boolean).join(" · ")}</span>
+          <span className="text-sm text-secondary">{[b.serviceNumber, b.travelClass, statusWord(b)].filter(Boolean).join(" · ")}</span>
         </div>
       </div>
       {(b.departureTime || b.arrivalTime) && (
@@ -103,7 +96,7 @@ function ShortCard({ b, today, onExpand, onOpen }: { b: LocalBooking; today: str
         </span>
         <span className="flex min-w-0 flex-col gap-1">
           <span className="truncate text-base font-bold">{routeLabel(b)}</span>
-          <span className={`text-[13px] ${waiting ? "text-attention-text" : "text-secondary"}`}>{[b.serviceNumber, b.travelClass, statusOf(b)].filter(Boolean).join(" · ")}</span>
+          <span className={`text-[13px] ${waiting ? "text-attention-text" : "text-secondary"}`}>{[b.serviceNumber, b.travelClass, statusWord(b)].filter(Boolean).join(" · ")}</span>
         </span>
       </button>
       <div className="flex items-center gap-2 pl-[76px]">
@@ -135,7 +128,7 @@ function DayPanel({ day, items, upcoming, today, onOpen, onAdd }: {
   const only = items.length === 1 ? items[0] : null;
   const offline = useHasFile(only?.document?.sha256);
   return (
-    <section aria-label={format(parseISO(day), "EEEE d MMMM")} className="flex w-[340px] shrink-0 flex-col gap-3.5 overflow-y-auto pb-1">
+    <section aria-label={format(parseISO(day), "EEEE d MMMM")} className="flex w-[300px] shrink-0 flex-col gap-3.5 xl:w-[340px] overflow-y-auto pb-1">
       <div className="flex flex-col gap-0.5">
         <span className="text-[13px] font-bold tracking-wide text-secondary uppercase">{label}</span>
         <h2 className="text-[22px] font-extrabold">{format(parseISO(day), "EEEE, d MMMM")}</h2>
@@ -175,7 +168,7 @@ function DayPanel({ day, items, upcoming, today, onOpen, onAdd }: {
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate text-[15px] font-semibold">{routeLabel(b)}</span>
                 <span className={`text-[13px] ${isConfirmed(b) ? "text-secondary" : "text-attention-text"}`}>
-                  {[!isConfirmed(b) && "Waitlist", b.serviceNumber, b.departureTime].filter(Boolean).join(" · ")}
+                  {[!isConfirmed(b) && statusWord(b), b.serviceNumber, b.departureTime].filter(Boolean).join(" · ")}
                 </span>
               </span>
             </button>
@@ -275,7 +268,7 @@ function TimeGrid({ days, byDay, arrivals, today, onOpen }: {
                   Math.max(from, start),
                   end,
                   b.departureTime && b.arrivalTime ? `${b.departureTime} – ${b.arrivalTime}` : (b.departureTime ?? "No time"),
-                  [b.serviceNumber, isConfirmed(b) || b.travelDate! < today ? b.travelClass : statusOf(b)].filter(Boolean).join(" · "),
+                  [b.serviceNumber, isConfirmed(b) || b.travelDate! < today ? b.travelClass : statusWord(b)].filter(Boolean).join(" · "),
                   left,
                   width,
                 ),
@@ -406,10 +399,10 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                             onOpen(b.id);
                           }}
                           style={{ background: arriving ? (isConfirmed(b) ? "#f1faf4" : "#fff6ea") : t.bg, color: t.fg }}
-                          className="truncate rounded-md px-2 py-1 text-left text-xs font-semibold"
+                          className="truncate rounded-md px-1 py-1 text-left text-xs font-semibold xl:px-2"
                         >
                           <span className="font-extrabold tabular-nums">{arriving ? b.arrivalTime : b.departureTime}</span>{" "}
-                          {arriving ? `Arrives ${placeName(b.destination)}` : routeLabel(b)}
+                          <span className="max-xl:hidden">{arriving ? `Arrives ${placeName(b.destination)}` : routeLabel(b)}</span>
                         </button>
                       );
                     })}

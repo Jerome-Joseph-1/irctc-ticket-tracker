@@ -51,10 +51,10 @@ export function Archive({ onOpen }: { onOpen: (id: string) => void }) {
   const emptyText = bookings && !groups.length && <p className="py-8 text-center text-[17px] text-secondary">{q ? "No trips found" : "No past trips yet"}</p>;
 
   if (desktop) {
-    const columns = "grid grid-cols-[120px_minmax(0,2fr)_100px_80px_150px_130px_24px] items-center gap-3 px-5";
+    const columns = "grid grid-cols-[88px_minmax(0,1fr)_64px_48px_112px_88px_16px] items-center gap-3 px-5 xl:grid-cols-[120px_minmax(0,2fr)_100px_80px_150px_130px_24px]";
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center gap-4 px-7 pt-5 pb-4">
+        <header className="flex max-w-[1156px] flex-wrap items-center gap-4 px-7 pt-5 pb-4">
           <h1 className="flex-1 text-[28px] font-extrabold tracking-tight">Archive</h1>
           {searchBox}
         </header>

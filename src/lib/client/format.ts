@@ -36,6 +36,12 @@ export function tripStatus(booking: LocalBooking, today = todayInIndia()): TripS
 export const isConfirmed = (booking: LocalBooking) =>
   (booking.travellers ?? []).every((t) => !t.currentStatus?.status || t.currentStatus.status === "CNF");
 
+/** "CNF", "RAC", "Waitlist": the first status that is not confirmed, else CNF. */
+export function statusWord(booking: LocalBooking) {
+  const status = (booking.travellers ?? []).find((t) => t.currentStatus?.status && t.currentStatus.status !== "CNF")?.currentStatus?.status ?? "CNF";
+  return status === "WL" ? "Waitlist" : status;
+}
+
 /** "CNF · B4 23 Lower", "RAC 12", "WL 34" */
 export function seatLabel(status: SeatStatus | undefined) {
   if (!status) return "";

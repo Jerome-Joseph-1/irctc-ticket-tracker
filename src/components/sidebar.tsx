@@ -72,7 +72,7 @@ function SyncState() {
 /** Desktop navigation: replaces the tab bar on wide screens. */
 export function Sidebar({ tab, onTab, onAdd, onOpen }: { tab: Tab; onTab: (tab: Tab) => void; onAdd: () => void; onOpen: (id: string) => void }) {
   return (
-    <aside className="flex w-[248px] shrink-0 flex-col gap-5 border-r border-separator bg-[#f7f7f9] px-4 py-5">
+    <aside className="flex w-[208px] shrink-0 xl:w-[248px] flex-col gap-5 border-r border-separator bg-[#f7f7f9] px-4 py-5">
       <div className="flex items-center gap-2.5 px-1">
         <span className="flex size-9 items-center justify-center rounded-[10px] bg-brand text-white">
           <Icon d={paths.trainFront} size={22} width={1.8} />
