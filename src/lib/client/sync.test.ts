@@ -1,0 +1,148 @@
+import "fake-indexeddb/auto";
+import { randomUUID } from "node:crypto";
+import { beforeEach, describe, expect, it } from "vitest";
+import * as bookingRoute from "@/app/api/v1/bookings/[bookingId]/route";
+import { apiFetch } from "../../../test/api-fetch";
+import { params, pdf, request, sha256, signIn } from "../../../test/api";
+import { db, getMeta } from "./db";
+import { attachPdf, deleteBooking, removePdf, saveBooking } from "./store";
+import { requestSync, syncStatus } from "./sync";
+
+const KIND = "rail.in.irctc";
+const state = { cookie: "", online: true };
+globalThis.fetch = apiFetch(state);
+Object.defineProperty(navigator, "onLine", { get: () => state.online, configurable: true });
+
+/** Another device writing through the API. */
+async function serverBooking(id: string) {
+  const res = await bookingRoute.GET(request("GET", `/bookings/${id}`, { cookie: state.cookie }), params({ bookingId: id }));
+  return res.status === 200 ? await res.json() : null;
+}
+
+async function serverPut(id: string, body: object, ifMatch?: number) {
+  const res = await bookingRoute.PUT(
+    request("PUT", `/bookings/${id}`, { cookie: state.cookie, body: { kind: KIND, ...body }, ifMatch }),
+    params({ bookingId: id }),
+  );
+  return res.json();
+}
+
+const ticket = (text: string) => new Blob([pdf(text)], { type: "application/pdf" });
+const blobSha = async (blob: Blob) => sha256(new Uint8Array(await blob.arrayBuffer()));
+
+beforeEach(async () => {
+  await Promise.all([db.bookings, db.outbox, db.files, db.meta].map((t) => t.clear()));
+  state.cookie = await signIn("sync");
+  state.online = true;
+});
+
+describe("sync", () => {
+  it("keeps offline writes and uploads them when the network returns", async () => {
+    state.online = false;
+    const id = randomUUID();
+    const file = ticket("offline");
+    await saveBooking(id, KIND, { travelDate: "2099-01-10", serviceNumber: "12951" });
+    await saveBooking(id, KIND, { reference: "1234567890" });
+    await attachPdf(id, file);
+    expect(syncStatus.get()).toBe("offline");
+    expect(await db.outbox.count()).toBe(2); // two edits merged into one write, then the upload
+    expect((await db.bookings.get(id))?.localPurgeOn).toBe("2099-01-17");
+
+    state.online = true;
+    await requestSync();
+    expect(syncStatus.get()).toBe("synced");
+    expect(await db.outbox.count()).toBe(0);
+    const server = await serverBooking(id);
+    expect(server).toMatchObject({ serviceNumber: "12951", reference: "1234567890", document: { sha256: await blobSha(file) } });
+    expect(await db.bookings.get(id)).toMatchObject({ version: server.version, document: { sha256: server.document.sha256 } });
+    expect(await db.files.get(server.document.sha256)).toBeTruthy();
+    expect(await getMeta("lastSyncedAt")).toBeTruthy();
+  });
+
+  it("merges an edit made on another device", async () => {
+    const id = randomUUID();
+    await saveBooking(id, KIND, { serviceNumber: "12951" });
+    await requestSync();
+    await serverPut(id, { serviceName: "Rajdhani" }, 1);
+
+    await saveBooking(id, KIND, { travelClass: "3A" });
+    await requestSync();
+    expect(await serverBooking(id)).toMatchObject({ serviceNumber: "12951", serviceName: "Rajdhani", travelClass: "3A", version: 3 });
+    expect(await db.bookings.get(id)).toMatchObject({ serviceName: "Rajdhani", travelClass: "3A", version: 3 });
+  });
+
+  it("pulls bookings and PDFs from other devices", async () => {
+    const id = randomUUID();
+    await serverPut(id, { travelDate: "2099-02-01", serviceNumber: "22691" });
+    await requestSync();
+    expect(await db.bookings.get(id)).toMatchObject({ serviceNumber: "22691", version: 1 });
+
+    const file = ticket("other device");
+    await attachPdf(id, file);
+    await requestSync();
+    // A device without the PDF downloads it once.
+    await db.files.clear();
+    await requestSync();
+    expect(await db.files.get(await blobSha(file))).toBeTruthy();
+  });
+
+  it("deletes on both sides", async () => {
+    const mine = randomUUID();
+    const theirs = randomUUID();
+    await saveBooking(mine, KIND, { serviceNumber: "11111" });
+    await saveBooking(theirs, KIND, { serviceNumber: "22222" });
+    await requestSync();
+
+    await deleteBooking(mine);
+    await bookingRoute.DELETE(request("DELETE", `/bookings/${theirs}`, { cookie: state.cookie }), params({ bookingId: theirs }));
+    await requestSync();
+    expect(await serverBooking(mine)).toBeNull();
+    expect(await db.bookings.get(theirs)).toBeUndefined();
+  });
+
+  it("drops an edit to a booking deleted elsewhere", async () => {
+    const id = randomUUID();
+    await saveBooking(id, KIND, { serviceNumber: "12951" });
+    await requestSync();
+    await bookingRoute.DELETE(request("DELETE", `/bookings/${id}`, { cookie: state.cookie }), params({ bookingId: id }));
+
+    await saveBooking(id, KIND, { travelClass: "SL" });
+    await requestSync();
+    expect(await db.bookings.get(id)).toBeUndefined();
+    expect(await db.outbox.count()).toBe(0);
+  });
+
+  it("removes only the PDF", async () => {
+    const id = randomUUID();
+    const file = ticket("remove me");
+    await saveBooking(id, KIND, { travelDate: "2099-03-01" });
+    await attachPdf(id, file);
+    await requestSync();
+    const sha = await blobSha(file);
+
+    await removePdf(id);
+    expect(await db.files.get(sha)).toBeUndefined();
+    await requestSync();
+    expect(await serverBooking(id)).toMatchObject({ travelDate: "2099-03-01", document: null });
+    expect(await db.bookings.get(id)).toMatchObject({ document: null });
+  });
+
+  it("uploads past tickets but keeps no PDF for them on the device", async () => {
+    const id = randomUUID();
+    const file = ticket("old trip");
+    await saveBooking(id, KIND, { travelDate: "2020-01-01" });
+    await attachPdf(id, file);
+    expect(await db.files.count()).toBe(1); // kept until uploaded
+    await requestSync();
+    expect((await serverBooking(id)).document.sha256).toBe(await blobSha(file));
+    expect(await db.files.count()).toBe(0);
+  });
+
+  it("keeps queued writes when the session has expired", async () => {
+    state.cookie = "";
+    await saveBooking(randomUUID(), KIND, { serviceNumber: "12951" });
+    await requestSync();
+    expect(syncStatus.get()).toBe("signed-out");
+    expect(await db.outbox.count()).toBe(1);
+  });
+});

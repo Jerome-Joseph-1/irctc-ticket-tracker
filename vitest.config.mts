@@ -12,6 +12,7 @@ export default defineConfig({
       DEV_LOGIN: "true",
       BETTER_AUTH_SECRET: "test-secret-at-least-32-characters-long",
       BETTER_AUTH_URL: "http://localhost:3000",
+      NEXT_PUBLIC_API_URL: "http://localhost:3000",
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgres://app:app@localhost:5432/tickets_test",
       S3_ENDPOINT: process.env.TEST_S3_ENDPOINT ?? "http://127.0.0.1:4566",
       S3_REGION: "us-east-1",

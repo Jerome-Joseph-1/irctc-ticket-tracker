@@ -1,0 +1,20 @@
+import { type PrecacheEntry, Serwist, type SerwistGlobalConfig } from "serwist";
+
+declare global {
+  interface WorkerGlobalScope extends SerwistGlobalConfig {
+    __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
+  }
+}
+
+declare const self: ServiceWorkerGlobalScope;
+
+// The app shell and its assets come from the precache, so the app opens offline. Data lives in
+// IndexedDB, so API calls are never cached here.
+const serwist = new Serwist({
+  precacheEntries: self.__SW_MANIFEST,
+  precacheOptions: { navigateFallback: "/", navigateFallbackDenylist: [/^\/api\//] },
+  skipWaiting: true,
+  clientsClaim: true,
+});
+
+serwist.addEventListeners();
