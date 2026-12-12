@@ -2,54 +2,54 @@ import { describe, expect, it } from "vitest";
 import { bookingInput } from "@/lib/api/schemas";
 import { readTicket } from "@/providers";
 import type { TextItem } from "../types";
-import emailed from "./fixtures/ers-2023-emailed.json";
-import printed from "./fixtures/ers-2021-printed.json";
+import emailed from "./fixtures/ers-emailed.json";
+import printed from "./fixtures/ers-printed.json";
 import { parse, seatStatus } from "./parse";
 import { irctc } from ".";
 
 describe("IRCTC ticket reader", () => {
   it("reads the emailed layout (label above value)", () => {
     expect(parse(emailed)).toEqual({
-      travelDate: "2023-05-15",
-      serviceNumber: "14803",
-      serviceName: "JSM SBIB EXP",
-      reference: "4412345678",
-      origin: { name: "JAISALMER", code: "JSM" },
-      boardingAt: { name: "JAISALMER", code: "JSM" },
-      destination: { name: "SABARMATI BG", code: "SBIB" },
+      travelDate: "2030-02-15",
+      serviceNumber: "12345",
+      serviceName: "SAMPLE EXP",
+      reference: "1000000002",
+      origin: { name: "ALPHA JN", code: "AAA" },
+      boardingAt: { name: "ALPHA JN", code: "AAA" },
+      destination: { name: "BRAVO", code: "BBB" },
       departureTime: "15:10",
       arrivalTime: "05:30",
       arrivalDayOffset: 1,
       travelClass: "3A",
       travellers: [
         {
-          name: "A KUMAR",
-          age: 45,
+          name: "PASSENGER ONE",
+          age: 30,
           gender: "M",
-          bookingStatus: { raw: "CNF/B5/55/SIDE LOWER", status: "CNF", coach: "B5", seat: "55", seatType: "SIDE LOWER" },
-          currentStatus: { raw: "CNF/B5/55/SIDE LOWER", status: "CNF", coach: "B5", seat: "55", seatType: "SIDE LOWER" },
+          bookingStatus: { raw: "CNF/B1/10/SIDE LOWER", status: "CNF", coach: "B1", seat: "10", seatType: "SIDE LOWER" },
+          currentStatus: { raw: "CNF/B1/10/SIDE LOWER", status: "CNF", coach: "B1", seat: "10", seatType: "SIDE LOWER" },
         },
       ],
-      details: { quota: "GN", distanceKm: 759, bookedAt: "2023-05-10T12:58:20+05:30", startDate: "2023-05-15" },
+      details: { quota: "GN", distanceKm: 500, bookedAt: "2030-01-01T10:00:00+05:30", startDate: "2030-02-15" },
     });
   });
 
   it("reads the browser printed layout (label: value)", () => {
     const ticket = parse(printed);
     expect(ticket).toMatchObject({
-      travelDate: "2021-05-04",
-      serviceNumber: "03185",
-      serviceName: "SDAH JYG SPL",
-      reference: "4498765432",
-      origin: { name: "SEALDAH", code: "SDAH" },
-      boardingAt: { name: "SEALDAH", code: "SDAH" },
-      destination: { name: "MADHUBANI", code: "MBI" },
+      travelDate: "2030-02-15",
+      serviceNumber: "12345",
+      serviceName: "SAMPLE EXPRESS",
+      reference: "1000000001",
+      origin: { name: "ALPHA JN", code: "AAA" },
+      boardingAt: { name: "ALPHA JN", code: "AAA" },
+      destination: { name: "BRAVO", code: "BBB" },
       travelClass: "SL",
-      details: { quota: "GN", distanceKm: 592, bookedAt: "2021-04-07T07:33:56+05:30" },
+      details: { quota: "GN", distanceKm: 500, bookedAt: "2030-01-01T10:00:00+05:30" },
     });
     expect(ticket?.travellers).toEqual([
-      expect.objectContaining({ name: "RAVI SHARMA", age: 58, gender: "M", currentStatus: expect.objectContaining({ coach: "S9", seat: "56", seatType: "SIDE UPPER" }) }),
-      expect.objectContaining({ name: "ASHA SHARMA", age: 50, gender: "F", currentStatus: expect.objectContaining({ seat: "53", seatType: "MIDDLE" }) }),
+      expect.objectContaining({ name: "PASSENGER ONE", age: 30, gender: "M", currentStatus: expect.objectContaining({ coach: "S1", seat: "10", seatType: "SIDE UPPER" }) }),
+      expect.objectContaining({ name: "PASSENGER TWO", age: 31, gender: "F", currentStatus: expect.objectContaining({ seat: "11", seatType: "MIDDLE" }) }),
     ]);
     // "N.A." times stay empty for the timetable to fill.
     expect(ticket).not.toHaveProperty("departureTime");
@@ -59,7 +59,7 @@ describe("IRCTC ticket reader", () => {
   it("never reads mobile number, address, fare or transaction id", () => {
     for (const fixture of [emailed, printed]) {
       const text = JSON.stringify(parse(fixture));
-      for (const secret of ["9000000000", "Example Road", "1000000000000", "870", "1,090"]) expect(text).not.toContain(secret);
+      for (const secret of ["9000000000", "Example Road", "1000000000000", "100.0", "1,000"]) expect(text).not.toContain(secret);
     }
   });
 
@@ -75,7 +75,7 @@ describe("IRCTC ticket reader", () => {
 
   it("leaves invalid values empty", () => {
     const broken = emailed.map((item) =>
-      item.str === "4412345678" ? { ...item, str: "12345" } : item.str.startsWith("Departure") ? { ...item, str: "Departure* 15:10 31-Feb-2023" } : item,
+      item.str === "1000000002" ? { ...item, str: "12345" } : item.str.startsWith("Departure") ? { ...item, str: "Departure* 15:10 31-Feb-2030" } : item,
     );
     const ticket = parse(broken);
     expect(ticket).not.toHaveProperty("reference");
@@ -89,7 +89,7 @@ describe("IRCTC ticket reader", () => {
   });
 
   it.each([
-    ["CNF/B5/55/SIDE LOWER", { status: "CNF", coach: "B5", seat: "55", seatType: "SIDE LOWER" }],
+    ["CNF/B1/10/SIDE LOWER", { status: "CNF", coach: "B1", seat: "10", seatType: "SIDE LOWER" }],
     ["RAC/12", { status: "RAC", waitlistNumber: 12 }],
     ["WL / 34", { raw: "WL/34", status: "WL", waitlistNumber: 34 }],
     ["RLWL/5", { status: "RLWL", waitlistNumber: 5 }],
