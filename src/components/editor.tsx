@@ -222,7 +222,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved }: { draft: Draft; e
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-5">
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain p-5">
         <Card className="flex items-center gap-3.5 p-4">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-soft">
             <Icon d={paths.calendar} size={22} stroke="var(--color-brand-text)" />

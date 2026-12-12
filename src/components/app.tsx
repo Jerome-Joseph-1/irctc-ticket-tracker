@@ -70,7 +70,7 @@ export function App() {
   };
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden">
+    <div className="relative flex h-full flex-col overflow-hidden">
       {tab === "calendar" && <Calendar onOpen={open} onAdd={(date) => setSheet({ mode: "add", date })} />}
       {tab === "trips" && <Trips onOpen={open} />}
       {tab === "settings" && <Settings user={user} onSignedOut={() => router.replace("/sign-in")} />}

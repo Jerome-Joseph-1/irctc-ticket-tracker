@@ -45,7 +45,7 @@ export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "c
           Edit
         </button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-2 pb-8">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-2 pb-8">
         <h1 className="text-[30px] leading-tight font-bold tracking-tight">{routeLabel(booking)}</h1>
 
         <Card className="grid grid-cols-2 gap-x-4 gap-y-5 p-5">

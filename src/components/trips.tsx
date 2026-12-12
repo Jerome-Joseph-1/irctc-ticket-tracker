@@ -130,7 +130,7 @@ export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
         </motion.span>
       </motion.div>
 
-      <div ref={list} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-5 pt-1 pb-6">
+      <div ref={list} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-5 pt-1 pb-6">
         {groups.map((group) => (
           <section key={group.title} className="flex flex-col gap-2">
             <h2 className="pt-3 pb-1 text-[22px] font-bold">{group.title}</h2>
@@ -211,7 +211,7 @@ function FilterSheet({ kind, filters, trains, today, onApply, onClose }: {
           <Drawer.Handle />
           <Drawer.Title className="text-[22px] font-bold">{kind === "train" ? "Trains" : "Date"}</Drawer.Title>
           {kind === "train" ? (
-            <div className="overflow-y-auto rounded-[14px] bg-white px-4">
+            <div className="overflow-y-auto overscroll-contain rounded-[14px] bg-white px-4">
               {trains.map(([train, route]) => (
                 <button
                   key={train}

@@ -62,7 +62,7 @@ export function Settings({ user, onSignedOut }: { user: User; onSignedOut: () =>
     .toUpperCase();
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-grouped px-5 pt-[max(env(safe-area-inset-top),56px)] pb-8">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-grouped px-5 pt-[max(env(safe-area-inset-top),56px)] pb-8">
       <div className="flex flex-col gap-7">
         <h1 className="text-[34px] font-bold tracking-tight">Settings</h1>
 

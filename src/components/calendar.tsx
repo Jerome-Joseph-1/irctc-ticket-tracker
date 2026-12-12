@@ -128,7 +128,9 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
         ))}
       </div>
 
-      <div ref={scroller} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3">
+      {/* The panel floats over the list, which keeps its full height: a swipe right after closing scrolls at once. */}
+      <div className="relative min-h-0 flex-1">
+      <div ref={scroller} onScroll={onScroll} className={`relative h-full overflow-y-auto overscroll-contain px-3 ${selected ? "pb-[360px]" : ""}`}>
         {months.map((month) => {
           const key = format(month, "yyyy-MM");
           const blanks = getDay(month);
@@ -180,13 +182,13 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
           <motion.div
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
-            exit={{ y: "100%" }}
+            exit={{ y: "100%", pointerEvents: "none", transition: { duration: 0.2, ease: "easeIn" } }}
             transition={{ type: "spring", damping: 30, stiffness: 300 }}
             drag="y"
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.6 }}
             onDragEnd={(_, info) => info.offset.y > 80 && setSelected(null)}
-            className="flex h-[360px] shrink-0 flex-col rounded-t-3xl bg-grouped shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.18)]"
+            className="absolute inset-x-0 bottom-0 flex h-[360px] flex-col rounded-t-3xl bg-grouped shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.18)]"
           >
             <div className="flex justify-center pt-2">
               <span className="h-[5px] w-9 rounded-full bg-[#c7c7cc]" />
@@ -199,7 +201,7 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
                 </span>
               </button>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-5 pt-1 pb-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-5 pt-1 pb-4">
               {agenda.map(({ day, items }) => (
                 <div key={day} className="flex flex-col gap-2.5">
                   {day !== selected && <span className="pt-1.5 text-[15px] font-semibold text-secondary">{dayLabel(day)}</span>}
@@ -217,6 +219,7 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
 
       <div className={`px-5 pt-3 pb-3.5 ${selected ? "bg-grouped" : "bg-white"}`}>
         <BigButton onClick={() => onAdd(addFor)}>

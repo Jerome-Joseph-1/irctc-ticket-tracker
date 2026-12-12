@@ -40,7 +40,7 @@ export function DatePicker({ value, onDone, onClose }: { value: string | null; o
               <SheetHeader title="Travel Date" onCancel={onClose} />
             </div>
           </Drawer.Title>
-          <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 pt-4 pb-[max(env(safe-area-inset-bottom),34px)]">
+          <div className="flex flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pt-4 pb-[max(env(safe-area-inset-bottom),34px)]">
             <div role="group" aria-label="Pick date by" className="grid grid-cols-2 gap-0.5 rounded-xl bg-[#e3e3e8] p-[3px]">
               <button onClick={() => { setMode("calendar"); setShown(startOfMonth(picked)); setMonths(false); }} aria-pressed={mode === "calendar"} className={segment(mode === "calendar")}>
                 Calendar

@@ -19,6 +19,14 @@
   --color-danger: #d70015;
 }
 
+html,
+body {
+  /* The page is fixed to the screen and never bounces: only the app's own lists scroll. */
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 body {
   color: var(--color-label);
 }
