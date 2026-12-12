@@ -59,3 +59,28 @@ export const apiLimits = pgTable("api_limits", {
   count: integer("count").notNull(),
   resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
 });
+
+/** Web Push subscriptions, one per device. The endpoint identifies the device. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    endpoint: text("endpoint").primaryKey(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    leadHours: integer("lead_hours").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
+);
+
+/** Reminders handed to QStash, so each device gets one per booking and departure time. */
+export const reminders = pgTable(
+  "reminders",
+  {
+    bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().references(() => pushSubscriptions.endpoint, { onDelete: "cascade" }),
+    sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.bookingId, t.endpoint, t.sendAt] })],
+);

@@ -9,6 +9,7 @@ import { startSyncTriggers } from "@/lib/client/sync";
 import { Archive } from "./archive";
 import { Calendar } from "./calendar";
 import { Editor } from "./editor";
+import { NextTrip } from "./next-trip";
 import { Settings } from "./settings";
 import { Ticket } from "./ticket";
 import { Trips } from "./trips";
@@ -28,7 +29,7 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [unreachable, setUnreachable] = useState(false);
   const [tab, setTab] = useState<Tab>("calendar");
-  const [ticket, setTicket] = useState<string | null>(null);
+  const [ticket, setTicket] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(location.search).get("ticket")));
   const [sheet, setSheet] = useState<Sheet>(null);
 
   const [attempt, setAttempt] = useState(0);
@@ -47,6 +48,11 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [ticket, sheet]);
+
+  // A reminder opens the app at `/?ticket=<id>`. The splash shows until the user is known, so the server render matches.
+  useEffect(() => {
+    if (location.search) history.replaceState(null, "", "/");
+  }, []);
 
   const userId = user?.id;
   useEffect(() => (userId ? startSyncTriggers() : undefined), [userId]);
@@ -80,6 +86,7 @@ export function App() {
       {tab === "trips" && <Trips onOpen={open} />}
       {tab === "archive" && <Archive onOpen={open} />}
       {tab === "settings" && <Settings user={user} onSignedOut={() => router.replace("/sign-in")} />}
+      {tab !== "settings" && <NextTrip onOpen={open} />}
       <TabBar tab={tab} onTab={setTab} />
 
       <AnimatePresence>

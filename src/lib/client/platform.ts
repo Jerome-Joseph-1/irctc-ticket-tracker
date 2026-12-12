@@ -1,5 +1,5 @@
 import { api } from "./api";
-import { db } from "./db";
+import { db, setMeta } from "./db";
 
 /**
  * Opens a booking's PDF: the copy on this device, else a short-lived link from the server.
@@ -24,4 +24,35 @@ export async function openPdf(bookingId: string, sha256: string) {
     win?.close();
     return false;
   }
+}
+
+const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+
+/** Whether this browser can get reminders. On iPhone only once the app is on the Home Screen. */
+export const canRemind = () =>
+  Boolean(vapidKey) && typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+const pushSubscription = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
+
+/** Turns reminders on for this device, or changes the lead time. False when notifications are not allowed. */
+export async function enableReminders(leadHours: 1 | 3 | 6) {
+  if ((await Notification.requestPermission()) !== "granted") return false;
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = (await registration.pushManager.getSubscription()) ?? (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKey }));
+  const { endpoint, keys } = subscription.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+  const { response } = await api.PUT("/push/subscription", { body: { endpoint, keys, leadHours } });
+  if (!response.ok) throw new Error(`Saving reminders failed: ${response.status}`);
+  await setMeta("reminders", leadHours);
+  return true;
+}
+
+/** Turns reminders off for this device. `local` skips the server, for a device that is being wiped. */
+export async function disableReminders(local = false) {
+  const subscription = canRemind() ? await pushSubscription() : null;
+  if (subscription && !local) {
+    const { response } = await api.DELETE("/push/subscription", { body: { endpoint: subscription.endpoint } });
+    if (!response.ok) throw new Error(`Turning reminders off failed: ${response.status}`);
+  }
+  await subscription?.unsubscribe();
+  await setMeta("reminders", null);
 }

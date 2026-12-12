@@ -95,7 +95,7 @@ R2 object key: `users/<userId>/<sha256>.pdf`. Users never see other users' keys.
 
 - Phone: on start and after sync, delete PDF blobs whose `localPurgeOn` (IST date) has passed.
   `localPurgeOn = travelDate + 7`. Undated bookings: added date + 120.
-- Server: Vercel Cron, daily, calls `/api/cron/retention` (protected by `CRON_SECRET`). It deletes
+- Server: Vercel Cron, daily, calls `/api/cron/daily` (protected by `CRON_SECRET`). It deletes
   R2 objects and marks bookings deleted where `server_delete_on <= today`, where
   `server_delete_on = localPurgeOn + 1 year`. Tombstones are kept 90 days for sync, then removed.
 - Limits: each user may make 300 API calls a minute and 60 upload requests an hour (`429` with
@@ -159,13 +159,19 @@ Runs on the device. The server never reads PDF content.
 
 ## 10. Reminders
 
-- Web: Web Push. On iPhone this needs the app added to the Home Screen (iOS 16.4+).
-- When a booking with a departure time is saved, the server schedules a QStash message for
-  departure minus the user's lead time (1, 3 or 6 hours, default 3). A daily job schedules anything
-  missed. When the message fires, the server re-checks the booking before sending, so edits and
-  deletes need no cancelling. Push TTL is the lead time, so a late reminder is dropped.
-- Payload: train number, time and station only. No names or PNR.
-- Offline fallback: the app shows a banner for today's trains without any network.
+- Web Push (`web-push`, VAPID). On iPhone this needs the app on the Home Screen (iOS 16.4+).
+  Settings turns reminders on per device with a lead time of 1, 3 or 6 hours (default 3).
+- Each device's subscription is a row in `push_subscriptions`. When a booking or subscription
+  changes, and in the daily job, the server queues a QStash message for every trip leaving within
+  36 hours, at departure minus the lead time. `reminders` records what was queued, so each device
+  gets one reminder per booking and departure time.
+- QStash calls `/api/jobs/reminder` (signature checked). The server re-checks the booking, its
+  departure and the device before sending, so edits and deletes need no cancelling. The push TTL
+  runs to departure, so a late reminder is dropped. A device the push service no longer knows is
+  removed.
+- Payload: train number, time and station only. No names or PNR. Tapping it opens the ticket.
+- Offline: a banner above the tabs shows a trip leaving within 12 hours, from the device's store.
+- Without `QSTASH_TOKEN` (local development) nothing is queued; tests pass their own queue.
 
 ## 11. Native apps (Android, iOS)
 
@@ -218,7 +224,7 @@ Each item is one branch, merged into `main` when its checks pass.
 **P1: the rest of the requirements.**
 6. Timetables (done): batched lookup, RailRadar source, schedule on the Ticket screen, Settings rows.
 7. Calendar Day, 3 Days, Week and Year views (done, with the view switcher). Archive tab (done).
-8. Reminders: push subscriptions, settings, QStash scheduling, offline banner.
+8. Reminders (done): push subscriptions, settings, QStash scheduling, offline banner.
 9. Server retention cron, rate limits, error reporting with personal data scrubbed (done).
 
 **P2: later.**
@@ -232,5 +238,4 @@ Each item is one branch, merged into `main` when its checks pass.
 ## 14. Open questions
 
 1. **More sample tickets.** A 2024 to 2026 ticket and one with RAC or waitlist.
-2. **Upstash account and VAPID keys.** Needed for step 8.
-3. **Postgres host.** Neon through the Vercel marketplace is assumed.
+2. **Postgres host.** Neon through the Vercel marketplace is assumed.

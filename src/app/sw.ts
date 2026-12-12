@@ -19,3 +19,23 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// Reminders: the server sends a title, a body and the ticket's URL. Train number, time and station only.
+self.addEventListener("push", (event) => {
+  const { title, body, url } = event.data?.json() ?? {};
+  if (!title) return;
+  event.waitUntil(self.registration.showNotification(title, { body, icon: "/icon-192.png", tag: url, data: { url } }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url: string = event.notification.data?.url ?? "/";
+  event.waitUntil(
+    (async () => {
+      const [open] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      if (!open) return void (await self.clients.openWindow(url));
+      await open.focus();
+      await open.navigate(url);
+    })(),
+  );
+});

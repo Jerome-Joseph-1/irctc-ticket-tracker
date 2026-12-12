@@ -26,8 +26,11 @@ export interface StoredFile {
 }
 
 export interface Meta {
-  /** `schedulesCheckedAt`: last daily timetable check. `schedulesMissing`: `kind:number` the source lacked then. */
-  key: "cursor" | "user" | "lastSyncedAt" | "schedulesCheckedAt" | "schedulesMissing";
+  /**
+   * `schedulesCheckedAt`: last daily timetable check. `schedulesMissing`: `kind:number` the source lacked then.
+   * `reminders`: the lead time in hours while this device gets reminders.
+   */
+  key: "cursor" | "user" | "lastSyncedAt" | "schedulesCheckedAt" | "schedulesMissing" | "reminders";
   value: unknown;
 }
 

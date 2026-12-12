@@ -1,6 +1,8 @@
 import { etag, isUuid, notFound, parseIfMatch, problem, withUser } from "@/lib/api/http";
 import { bookingInput } from "@/lib/api/schemas";
 import { deleteBooking, findActive, putBooking, toBooking } from "@/lib/bookings";
+import { scheduleReminders } from "@/lib/reminders";
+import { report } from "@/lib/report";
 
 type Params = { bookingId: string };
 
@@ -13,6 +15,7 @@ export const GET = withUser<Params>(async (_req, userId, { bookingId }) => {
 export const PUT = withUser<Params>(async (req, userId, { bookingId }) => {
   if (!isUuid(bookingId)) return notFound();
   const result = await putBooking(userId, bookingId, bookingInput.parse(await req.json()), parseIfMatch(req));
+  if (result.outcome === "created" || result.outcome === "updated") await scheduleReminders({ userId }).catch((error) => report(error, req));
   switch (result.outcome) {
     case "created":
     case "updated":

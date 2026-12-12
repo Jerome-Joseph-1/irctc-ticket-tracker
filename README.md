@@ -47,7 +47,9 @@ npm run test
    | `S3_BUCKET` | Bucket name |
    | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | From the R2 API token |
    | `RAILRADAR_API_KEY` | From railradar.in. Train timetables come from it |
-   | `CRON_SECRET` | `openssl rand -base64 32`. The daily retention job (`vercel.json`) runs only with it |
+   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `npx web-push generate-vapid-keys`. Reminders use them |
+   | `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY` | Upstash console, QStash. Reminders are queued there |
+   | `CRON_SECRET` | `openssl rand -base64 32`. The daily job (`vercel.json`: retention and reminders) runs only with it |
 
    Do not set `DEV_LOGIN`. Password sign-in is refused on Vercel anyway.
 4. Deploy. The build runs the database migrations (`vercel-build`).

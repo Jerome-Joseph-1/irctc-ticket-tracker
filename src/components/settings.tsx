@@ -3,10 +3,12 @@
 import { differenceInMinutes, format, isToday, parseISO } from "date-fns";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
+import { toast } from "sonner";
 import { db, getMeta } from "@/lib/client/db";
 import { sizeLabel } from "@/lib/client/format";
 import { useSyncStatus } from "@/lib/client/hooks";
 import { type User, signOut } from "@/lib/client/session";
+import { canRemind, disableReminders, enableReminders } from "@/lib/client/platform";
 import { downloadAgain, requestSync, updateSchedules } from "@/lib/client/sync";
 import { ActionButton, Card, Confirm, Icon, SectionTitle, Spinner, paths } from "./ui";
 
@@ -39,6 +41,80 @@ function ActionRow({ label, onRun }: { label: string; onRun: () => Promise<unkno
       )}
       {state === "done" && <Icon d={paths.check} size={18} stroke="var(--color-brand)" width={3} />}
     </button>
+  );
+}
+
+const LEADS = [1, 3, 6] as const;
+
+function Reminders() {
+  const lead = useLiveQuery(() => getMeta<1 | 3 | 6 | null>("reminders"));
+  const [busy, setBusy] = useState(false);
+  const [denied, setDenied] = useState(() => typeof Notification !== "undefined" && Notification.permission === "denied");
+  const supported = canRemind();
+  const iPhoneBrowser = typeof navigator !== "undefined" && /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches;
+
+  const change = async (next: 1 | 3 | 6 | null) => {
+    setBusy(true);
+    try {
+      if (next === null) await disableReminders();
+      else setDenied(!(await enableReminders(next)));
+    } catch {
+      toast("Couldn't change reminders. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const note = !supported
+    ? iPhoneBrowser
+      ? "On iPhone, add the app to the Home Screen first: Share, then Add to Home Screen."
+      : "This browser can't show reminders."
+    : denied
+      ? "Notifications are off for this app. Turn them on in your phone's settings, then try again."
+      : "A notification before each train, with the train number, time and station.";
+
+  return (
+    <div className="flex flex-col gap-2">
+      <SectionTitle>Reminders</SectionTitle>
+      <Card className="px-4">
+        <label className={`${row} ${supported ? "cursor-pointer" : "opacity-50"}`}>
+          <span className="flex-1 text-[17px]">Trip reminders</span>
+          {busy && (
+            <span className="text-secondary">
+              <Spinner size={18} />
+            </span>
+          )}
+          <input
+            type="checkbox"
+            role="switch"
+            checked={Boolean(lead)}
+            disabled={!supported || busy}
+            onChange={(e) => change(e.target.checked ? (lead ?? 3) : null)}
+            className="peer sr-only"
+          />
+          <span aria-hidden className="relative h-[31px] w-[51px] shrink-0 rounded-full bg-separator transition-colors peer-checked:bg-brand peer-focus-visible:ring-2 peer-focus-visible:ring-link after:absolute after:top-0.5 after:left-0.5 after:size-[27px] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
+        </label>
+        {lead && (
+          <div className={row}>
+            <span className="flex-1 text-[17px]">Before departure</span>
+            <span className="flex rounded-[9px] bg-[#eeeef0] p-0.5">
+              {LEADS.map((h) => (
+                <button
+                  key={h}
+                  disabled={busy}
+                  onClick={() => h !== lead && change(h)}
+                  aria-pressed={h === lead}
+                  className={`h-7 rounded-[7px] px-3 text-[13px] font-medium ${h === lead ? "bg-white shadow-sm" : "text-secondary"}`}
+                >
+                  {h} h
+                </button>
+              ))}
+            </span>
+          </div>
+        )}
+      </Card>
+      <span className="px-4 text-[13px] text-secondary">{note}</span>
+    </div>
   );
 }
 
@@ -99,6 +175,8 @@ export function Settings({ user, onSignedOut }: { user: User; onSignedOut: () =>
             </span>
           )}
         </div>
+
+        <Reminders />
 
         <div className="flex flex-col gap-2">
           <SectionTitle>On this phone</SectionTitle>

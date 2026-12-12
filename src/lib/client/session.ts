@@ -2,6 +2,7 @@ import type { components } from "@/lib/api/spec";
 import { authClient } from "@/lib/auth-client";
 import { api } from "./api";
 import { db, getMeta, setMeta } from "./db";
+import { disableReminders } from "./platform";
 
 export type User = components["schemas"]["User"];
 
@@ -28,10 +29,12 @@ export async function checkUser(): Promise<User | null> {
 }
 
 async function wipeDevice() {
+  await disableReminders(true).catch(() => {}); // another user's trips must not notify this device
   await Promise.all([db.bookings, db.outbox, db.files, db.meta, db.schedules].map((table) => table.clear()));
 }
 
 export async function signOut() {
+  await disableReminders().catch(() => {}); // offline: the push service drops the device later
   await authClient.signOut();
   await wipeDevice();
 }

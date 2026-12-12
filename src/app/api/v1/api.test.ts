@@ -4,8 +4,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { apiLimits, bookings } from "@/lib/db/schema";
 import { LIMITS } from "@/lib/rate-limit";
-import * as retention from "../cron/retention/route";
+import * as retention from "../cron/daily/route";
 import * as lookup from "./schedules/lookup/route";
+import * as subscription from "./push/subscription/route";
+import * as job from "../jobs/reminder/route";
+import { TZDate } from "@date-fns/tz";
+import { format } from "date-fns";
+import { WebPushError } from "web-push";
+import { type ReminderMessage, scheduleReminders, sendReminder } from "@/lib/reminders";
+import { pushSubscriptions } from "@/lib/db/schema";
 import { documentKey, readObject } from "@/lib/storage";
 import { params, pdf, request, sha256, signIn } from "../../../../test/api";
 import * as booking from "./bookings/[bookingId]/route";
@@ -338,7 +345,7 @@ describe("documents", () => {
 
 describe("retention", () => {
   const cron = (secret?: string) =>
-    retention.GET(new Request("http://localhost:3000/api/cron/retention", { headers: secret ? { authorization: `Bearer ${secret}` } : {} }));
+    retention.GET(new Request("http://localhost:3000/api/cron/daily", { headers: secret ? { authorization: `Bearer ${secret}` } : {} }));
 
   it("runs only with the cron secret", async () => {
     process.env.CRON_SECRET = "cron-secret";
@@ -407,5 +414,74 @@ describe("schedules", () => {
     expect((await ask(alice, { kind: "rail.in.irctc", services: [{ serviceNumber: "12 951" }] })).status).toBe(400);
     const other = await ask(alice, { kind: "flight", services: [{ serviceNumber: "AI101" }] });
     expect(await other.json()).toEqual({ schedules: [], missing: ["AI101"] });
+  });
+});
+
+describe("reminders", () => {
+  const endpoint = `https://push.example/${randomUUID()}`;
+  const keys = { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" };
+  const subscribe = (cookie: string, body: object) =>
+    subscription.PUT(request("PUT", "/push/subscription", { cookie, body }), params({}));
+  // A trip leaving in about 3 hours, as India's date and time.
+  const leaves = new TZDate(Date.now() + 3 * 60 * 60 * 1000, "Asia/Kolkata");
+  const trip = { ...ticket, travelDate: format(leaves, "yyyy-MM-dd"), departureTime: format(leaves, "HH:mm"), boardingAt: { code: "BVI", name: "Borivali" } };
+
+  it("queues one reminder per device and departure, and sends only what still holds", async () => {
+    expect((await subscribe(alice, { endpoint, keys, leadHours: 1 })).status).toBe(204);
+    const id = randomUUID();
+    await put(alice, id, trip);
+
+    const queued: [ReminderMessage, Date][] = [];
+    const publish = async (message: ReminderMessage, at: Date) => void queued.push([message, at]);
+    expect(await scheduleReminders({ publish })).toBeGreaterThanOrEqual(1);
+    const mine = queued.filter(([m]) => m.bookingId === id);
+    expect(mine).toHaveLength(1);
+    expect(Math.abs(mine[0][1].getTime() - (Date.now() + 2 * 60 * 60 * 1000))).toBeLessThan(2 * 60 * 1000);
+    expect(await scheduleReminders({ publish, userId: await userIdOf(alice) })).toBe(0);
+
+    const sent: string[] = [];
+    const send = async (_s: unknown, payload: string, ttl: number) => {
+      expect(ttl).toBeGreaterThan(60 * 60);
+      sent.push(payload);
+    };
+    expect(await sendReminder(mine[0][0], send)).toBe("sent");
+    const shown = JSON.parse(sent[0]);
+    expect(shown).toMatchObject({ title: "Train 12951 leaves in 3 hours", body: `${trip.departureTime} from Borivali`, url: `/?ticket=${id}` });
+    expect(sent[0]).not.toMatch(/Asha|4521678903/);
+
+    // An edit moves the departure: the queued reminder no longer holds and a new one is queued.
+    const later = format(new TZDate(Date.now() + 4 * 60 * 60 * 1000, "Asia/Kolkata"), "HH:mm");
+    await put(alice, id, { ...trip, departureTime: later }, 1);
+    expect(await sendReminder(mine[0][0], send)).toBe("skipped");
+    expect(await scheduleReminders({ publish, userId: await userIdOf(alice) })).toBe(1);
+
+    await del(alice, id);
+    expect(await sendReminder(queued.at(-1)![0], send)).toBe("skipped");
+  });
+
+  it("forgets a device the push service no longer knows", async () => {
+    const gone = `https://push.example/${randomUUID()}`;
+    await subscribe(bob, { endpoint: gone, keys, leadHours: 3 });
+    const id = randomUUID();
+    await put(bob, id, trip);
+    const queued: ReminderMessage[] = [];
+    await scheduleReminders({ publish: async (m) => void queued.push(m), userId: await userIdOf(bob) });
+    const expired = async () => {
+      throw new WebPushError("Gone", 410, {}, "", gone);
+    };
+    expect(await sendReminder(queued.find((m) => m.bookingId === id)!, expired)).toBe("gone");
+    expect(await db.query.pushSubscriptions.findFirst({ where: eq(pushSubscriptions.endpoint, gone) })).toBeUndefined();
+  });
+
+  it("validates subscriptions, lets only the owner remove one, and refuses unsigned deliveries", async () => {
+    expect((await subscribe(alice, { endpoint, keys, leadHours: 2 })).status).toBe(400);
+    const remove = (cookie: string) => subscription.DELETE(request("DELETE", "/push/subscription", { cookie, body: { endpoint } }), params({}));
+    expect((await remove(bob)).status).toBe(204);
+    expect(await db.query.pushSubscriptions.findFirst({ where: eq(pushSubscriptions.endpoint, endpoint) })).toBeDefined();
+    expect((await remove(alice)).status).toBe(204);
+    expect(await db.query.pushSubscriptions.findFirst({ where: eq(pushSubscriptions.endpoint, endpoint) })).toBeUndefined();
+
+    const unsigned = await job.POST(new Request("http://localhost:3000/api/jobs/reminder", { method: "POST", body: "{}" }));
+    expect(unsigned.status).toBe(401);
   });
 });

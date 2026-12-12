@@ -65,3 +65,9 @@ export const scheduleLookup = z.strictObject({
 export type ScheduleLookup = z.infer<typeof scheduleLookup>;
 export type Schedule = S["Schedule"];
 export type ScheduleLookupResult = S["ScheduleLookupResult"];
+
+export const pushSubscription = z.strictObject({
+  endpoint: z.url().max(1000),
+  keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
+  leadHours: z.union([z.literal(1), z.literal(3), z.literal(6)]),
+}) satisfies z.ZodType<S["PushSubscription"]>;
