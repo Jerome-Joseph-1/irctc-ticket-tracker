@@ -20,7 +20,7 @@ info:
     - **Retention.** `localPurgeOn` = travel date + 7 days (Asia/Kolkata calendar date). The device
       deletes its PDF copy on that date. The server keeps the booking and PDF until
       `serverDeleteOn` = `localPurgeOn` + 1 year.
-    - **Auth.** Sign-in is handled by Auth.js under `/api/auth/*` (Google OAuth 2.0). It is outside
+    - **Auth.** Sign-in is handled by Better Auth under `/api/auth/*` (Google OAuth 2.0). It is outside
       this contract. Every operation here needs the session cookie.
     - **Dates** are calendar dates (`YYYY-MM-DD`) in the booking's local time zone
       (Asia/Kolkata for IRCTC). Instants are RFC 3339 UTC.
@@ -496,8 +496,8 @@ components:
     sessionCookie:
       type: apiKey
       in: cookie
-      name: __Secure-authjs.session-token
-      description: Auth.js session cookie (httpOnly). Locally over http the name has no `__Secure-` prefix.
+      name: __Secure-better-auth.session_token
+      description: Better Auth session cookie (httpOnly). Locally over http the name has no `__Secure-` prefix.
 
   parameters:
     BookingId:

@@ -10,7 +10,7 @@ How the requirements map to screens and the API. Build plan: [plan.md](plan.md).
 | R1.2 | Other details extracted, editable, never mandatory | The PDF is read on the device by the matching provider: service, reference (PNR), places, class, times, and **every traveller** (name, age, gender, booking and current status, coach, seat). Every field is optional and editable. Fields the reader is unsure of are flagged in orange. |
 | R2.1 | PDFs stay on the device until travel date + 7 days | Stored in IndexedDB, with persistent storage requested. Removed on or after `localPurgeOn` (calendar date in the booking's time zone). |
 | R2.2 | Sync when online | Outbox in IndexedDB, flushed on reconnect, app start and after edits. Idempotent writes. |
-| R2.3 | Google sign-in | Auth.js, Google OAuth 2.0. Username + password exists only for local development and can never be enabled on a hosted build. |
+| R2.3 | Google sign-in | Better Auth, Google OAuth 2.0. Username + password exists only for local development and can never be enabled on a hosted build. |
 | R2.4 | Server keeps PDFs for 1 year after they leave the device | `serverDeleteOn = localPurgeOn + 1 year`. Archive lists them offline and opens them online. |
 | R3.1 | Train schedule, offline | Cached on the device. Refreshed only online, at most once per 24 h per service, in one batched call. |
 | — | Only the uploader can read a PDF | Ownership check on every document call. Keys `users/<id>/<sha256>.pdf`. 60-second presigned URLs. |

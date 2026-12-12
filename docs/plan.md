@@ -8,7 +8,7 @@ Status: **draft, for review**. Nothing here is built yet.
 Phone / browser (PWA)                               Vercel (Next.js)                      Data
 ┌──────────────────────────────┐   /api/v1 (JSON)   ┌──────────────────────────┐   ┌────────────────┐
 │ React UI  ── reads ──> Dexie │ ─────────────────> │ Route handlers           │──>│ Postgres       │
-│ (IndexedDB: bookings, PDFs,  │   sync, batch      │  auth (Auth.js)          │   │ users,bookings │
+│ (IndexedDB: bookings, PDFs,  │   sync, batch      │  auth (Better Auth)      │   │ users,bookings │
 │  schedules, outbox)          │                    │  bookings / sync         │   │ schedules      │
 │ Service worker (Serwist)     │ ── PUT (presigned) ────────────────────────────>│ R2: PDFs       │
 │ pdf.js worker -> provider    │ <─ GET (presigned, after ownership check) ──────│ users/<id>/... │
@@ -28,7 +28,7 @@ Phone / browser (PWA)                               Vercel (Next.js)            
 | Concern | Library | Why |
 |---|---|---|
 | App, API routes, deploy | `next` | Required (Vercel) |
-| Auth (Google, dev login) | `next-auth` (Auth.js v5) | OAuth, PKCE, sessions, CSRF |
+| Auth (Google, dev login) | `better-auth` (Drizzle adapter) | OAuth, sessions, CSRF, password hashing for dev login. Stable, unlike Auth.js v5 |
 | Database | `drizzle-orm`, `drizzle-kit`, `postgres` | Typed SQL and migrations, works with Neon on Vercel |
 | PDF storage | `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` | R2 and MinIO speak S3 |
 | Validation | `zod` | Request and provider validation |
@@ -74,7 +74,7 @@ export interface Provider {
 
 | Table | Columns (main) | Notes |
 |---|---|---|
-| `users` | `id`, `email` (unique), `name`, `image`, `google_sub` (unique, null for dev users), `created_at` | Upserted on sign-in. JWT sessions, so no session tables |
+| `user`, `session`, `account`, `verification` | Owned by Better Auth (`src/lib/db/auth-schema.ts`, generated with `npm run db:auth-schema`) | Google and dev users are rows in `user`. Linked logins live in `account` |
 | `bookings` | `id` (client UUID), `user_id`, `kind`, `version`, `travel_date`, `service_number`, `reference`, `data` (jsonb: generic fields, travellers, details), `document_sha256`, `document_size`, `document_uploaded_at`, `local_purge_on`, `server_delete_on`, `change_seq`, `created_at`, `updated_at`, `deleted_at` | `change_seq` comes from one sequence and is set on every write; it is the `/sync` cursor. Unique `(user_id, document_sha256)` where not deleted. Indexes `(user_id, change_seq)`, `(user_id, travel_date)` |
 | `schedules` | `kind`, `service_number`, `etag`, `data` (jsonb), `fetched_at` | Primary key `(kind, service_number)`. Shared by all users |
 
@@ -82,12 +82,13 @@ R2 object key: `users/<userId>/<sha256>.pdf`. Users never see other users' keys.
 
 ## 5. Auth
 
-- Auth.js with the Google provider and the **JWT** session strategy. The httpOnly cookie works for
-  same-origin API calls and offline (the app shell does not need the server).
-- Dev login: the Auth.js Credentials provider is added to the provider list only when
-  `DEV_LOGIN=true`, `NODE_ENV !== "production"` and `VERCEL` is unset. Any username plus the shared
-  `DEV_LOGIN_PASSWORD` signs in as `<username>@dev.local`. There is no password column in the
-  database. `next build` sets `NODE_ENV=production`, so even a local production build refuses it.
+- Better Auth with the Google provider and database sessions. The session cookie is httpOnly and
+  works for same-origin API calls. The app shell does not need the server, so the app opens offline.
+- Dev login: Better Auth's email + password sign-in is enabled only when `DEV_LOGIN=true`,
+  `NODE_ENV !== "production"` and `VERCEL` is unset (`src/lib/dev-login.ts`). A username signs in as
+  `<username>@dev.local`. The first sign-in with a new username creates that user. `next build`
+  sets `NODE_ENV=production`, so even a local production build refuses it. The guard and the
+  refusal are tested.
 
 ## 6. Retention
 
@@ -100,11 +101,11 @@ R2 object key: `users/<userId>/<sha256>.pdf`. Users never see other users' keys.
 ## 7. Local development
 
 ```bash
-docker compose up -d          # Postgres + MinIO (the R2 stand-in)
-cp .env.example .env.local    # DEV_LOGIN=true, local URLs
+docker compose up -d          # Postgres (MinIO, the R2 stand-in, comes with step 2)
+cp .env.example .env.local    # DEV_LOGIN=true, local URLs. Set BETTER_AUTH_SECRET
 npm install
 npm run db:migrate
-npm run dev                   # sign in with any username + DEV_LOGIN_PASSWORD
+npm run dev                   # sign in with any username and a password of 8+ characters
 ```
 
 ## 8. Build order
@@ -112,7 +113,7 @@ npm run dev                   # sign in with any username + DEV_LOGIN_PASSWORD
 Each step is one branch, merged into `main` when its checks pass.
 
 1. **Foundation.** Next.js app, Tailwind, Drizzle schema and migrations, docker compose, `.env.example`,
-   Auth.js (Google + guarded dev login, with its test), CI.
+   Better Auth (Google + guarded dev login, with its test), CI.
 2. **API.** Route handlers for the spec: `/me`, `/sync`, `/bookings`, documents (presigned upload
    and download), with ownership checks. Integration tests against Postgres and MinIO.
 3. **Offline core.** Dexie schema, outbox and sync loop, service worker, purge job. Playwright test

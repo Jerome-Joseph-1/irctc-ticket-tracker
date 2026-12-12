@@ -1,11 +1,9 @@
-name: API spec
+name: CI
 on:
   push:
-    paths: ['api/**', 'package.json', 'package-lock.json', '.github/workflows/spec.yml']
   pull_request:
-    paths: ['api/**', 'package.json', 'package-lock.json', '.github/workflows/spec.yml']
 jobs:
-  validate:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,5 +12,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
       - run: npm run spec:validate
       - run: npm run spec:lint

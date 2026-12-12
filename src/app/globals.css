@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+  --color-label: #1c1c1e;
+  --color-secondary: #6e6e73;
+  --color-grouped: #f2f2f7;
+  --color-separator: #e5e5ea;
+  --color-brand: #1fa34a;
+  --color-brand-edge: #157a36;
+  --color-brand-soft: #e3f6e9;
+  --color-brand-text: #11692f;
+  --color-link: #0a6be0;
+  --color-link-edge: #0850a8;
+  --color-attention: #ff9500;
+  --color-attention-soft: #ffebd1;
+  --color-attention-text: #8a4b00;
+  --color-today: #e0303a;
+}
+
+body {
+  color: var(--color-label);
+}
