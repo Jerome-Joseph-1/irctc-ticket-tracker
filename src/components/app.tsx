@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useBooking } from "@/lib/client/hooks";
 import { type User, checkUser, storedUser } from "@/lib/client/session";
 import { startSyncTriggers } from "@/lib/client/sync";
+import { Archive } from "./archive";
 import { Calendar } from "./calendar";
 import { Editor } from "./editor";
 import { Settings } from "./settings";
@@ -77,6 +78,7 @@ export function App() {
     <div className="relative flex h-full flex-col overflow-hidden">
       {tab === "calendar" && <Calendar onOpen={open} onAdd={(date) => setSheet({ mode: "add", date })} />}
       {tab === "trips" && <Trips onOpen={open} />}
+      {tab === "archive" && <Archive onOpen={open} />}
       {tab === "settings" && <Settings user={user} onSignedOut={() => router.replace("/sign-in")} />}
       <TabBar tab={tab} onTab={setTab} />
 
@@ -90,7 +92,7 @@ export function App() {
             transition={{ type: "spring", damping: 32, stiffness: 320 }}
             className="absolute inset-0 z-30 flex flex-col"
           >
-            <Ticket id={ticket} from={tab === "trips" ? "trips" : "calendar"} onBack={() => setTicket(null)} onEdit={() => setSheet({ mode: "edit", id: ticket })} />
+            <Ticket id={ticket} from={tab === "settings" ? "calendar" : tab} onBack={() => setTicket(null)} onEdit={() => setSheet({ mode: "edit", id: ticket })} />
           </motion.div>
         )}
       </AnimatePresence>

@@ -68,7 +68,8 @@ function TextField({ label, value, onChange, wide, ...props }: { label: string; 
 }
 
 /** `read` holds the fields read from the PDF, for a new ticket. */
-type Draft = { initial: LocalBooking; file?: File; read?: Patch };
+/** `chosen` is the day the user tapped to add from, when the PDF says another date. */
+type Draft = { initial: LocalBooking; file?: File; read?: Patch; chosen?: string };
 
 /**
  * Add a ticket (choose a PDF, read it, check the details) or edit one. Nothing is required.
@@ -104,7 +105,8 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
     }
     if (!read) toast("Could not read this PDF. Fill in what you need.");
     const initial: LocalBooking = { id: crypto.randomUUID(), kind: DEFAULT_KIND, ...read, travelDate: read?.travelDate ?? date ?? null };
-    setReading({ name: file.name, read: { initial, file, read: Object.fromEntries(Object.entries(read ?? {}).filter(([key]) => key !== "kind" && key !== "fieldSources")) } });
+    const chosen = date && read?.travelDate && read.travelDate !== date ? date : undefined;
+    setReading({ name: file.name, read: { initial, file, chosen, read: Object.fromEntries(Object.entries(read ?? {}).filter(([key]) => key !== "kind" && key !== "fieldSources")) } });
   }
 
   return (
@@ -169,7 +171,7 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
 }
 
 function Form({ draft, editing, onPickPdf, onClose, onSaved }: { draft: Draft; editing: boolean; onPickPdf: () => void; onClose: () => void; onSaved: (id: string) => void }) {
-  const { initial, file, read } = draft;
+  const { initial, file, read, chosen } = draft;
   const [travelDate, setTravelDate] = useState(initial.travelDate ?? null);
   const [train, setTrain] = useState(initial.serviceNumber ?? "");
   const [travelClass, setTravelClass] = useState(initial.travelClass ?? "");
@@ -235,6 +237,11 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved }: { draft: Draft; e
             {travelDate ? "Change" : "Pick"}
           </button>
         </Card>
+        {chosen && travelDate === initial.travelDate && (
+          <p role="status" className="-mt-3 rounded-[14px] bg-attention-soft px-4 py-3 text-[15px] leading-snug text-attention-text">
+            This ticket is for {longDayLabel(travelDate!)}, not {format(parseISO(chosen), "d MMM")}. It will be saved on the ticket&apos;s date.
+          </p>
+        )}
 
         <Card className="grid grid-cols-2 gap-x-3 gap-y-4 p-4">
           <TextField label="Train" value={train} onChange={setTrain} inputMode="numeric" autoComplete="off" />

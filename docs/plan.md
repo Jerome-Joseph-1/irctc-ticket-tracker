@@ -1,6 +1,6 @@
 # Implementation plan
 
-Status: **draft, for review**. Nothing here is built yet.
+Status: P0 is built and deployed. P1 is in progress (see section 13).
 
 ## 1. Architecture
 
@@ -210,7 +210,7 @@ Each item is one branch, merged into `main` when its checks pass.
 **P1: the rest of the requirements.**
 6. Timetables: import, snapshot and changes endpoints, RailRadar adapter, schedule on the Ticket
    screen.
-7. Calendar Day, 3 Days, Week and Year views (with the view switcher). Archive tab.
+7. Calendar Day, 3 Days, Week and Year views (done, with the view switcher). Archive tab (done).
 8. Reminders: push subscriptions, settings, QStash scheduling, offline banner.
 9. Server retention cron, rate limits, error reporting with personal data scrubbed.
 
@@ -218,9 +218,13 @@ Each item is one branch, merged into `main` when its checks pass.
 10. Native shells (Capacitor) if the web app is not enough.
 11. OCR for scanned tickets, more providers (flights, other railways), swipe to delete.
 
+**P3: parked.**
+12. Share a PDF to the app. Android works through the manifest share target; iOS needs a native
+    shell with a share extension, since an iOS web app cannot appear in the share sheet.
+
 ## 14. Open questions
 
 1. **RailRadar key.** Needed for step 6. Until then the fixture source is used.
 2. **More sample tickets.** A 2024 to 2026 ticket and one with RAC or waitlist.
-3. **Upstash account.** Needed for step 7.
+3. **Upstash account and VAPID keys.** Needed for step 8.
 4. **Postgres host.** Neon through the Vercel marketplace is assumed.

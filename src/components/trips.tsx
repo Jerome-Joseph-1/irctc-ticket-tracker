@@ -14,7 +14,8 @@ import { BigButton, Icon, SyncPill, paths } from "./ui";
 
 const PULL = 70;
 
-function matches(booking: LocalBooking, q: string) {
+/** Every typed word appears in the train, PNR or a station. */
+export function matches(booking: LocalBooking, q: string) {
   if (!q) return true;
   const text = [booking.serviceNumber, booking.serviceName, booking.reference, booking.origin?.code, booking.destination?.code, placeName(booking.origin), placeName(booking.boardingAt), placeName(booking.destination)]
     .join(" ")

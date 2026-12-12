@@ -7,24 +7,33 @@ import type { LocalBooking } from "@/lib/client/db";
 import { dayLabel, isConfirmed, routeLabel } from "@/lib/client/format";
 import { useBookings } from "@/lib/client/hooks";
 import { plusDays, todayInIndia } from "@/lib/dates";
+import { DaysView, WeekView, YearView } from "./calendar-views";
 import { BigButton, Icon, SyncPill, paths } from "./ui";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const VIEWS = ["Day", "3 Days", "Week", "Month", "Year"] as const;
+type View = (typeof VIEWS)[number];
 
 /** Green upcoming, orange waiting (RAC or waitlist), grey past. */
 export function tone(booking: LocalBooking, today: string) {
   if (booking.travelDate && booking.travelDate < today) return { dot: "#aeaeb2", bg: "#e5e5ea", fg: "#3a3a3c" };
-  if (!isConfirmed(booking)) return { dot: "var(--color-attention)", bg: "var(--color-attention-soft)", fg: "var(--color-attention-text)" };
-  return { dot: "var(--color-brand)", bg: "var(--color-brand-soft)", fg: "var(--color-brand-text)" };
+  if (!isConfirmed(booking))
+    return {
+      dot: "var(--color-attention)",
+      bg: "var(--color-attention-soft)",
+      fg: "var(--color-attention-text)",
+    };
+  return {
+    dot: "var(--color-brand)",
+    bg: "var(--color-brand-soft)",
+    fg: "var(--color-brand-text)",
+  };
 }
 
 export function TicketRow({ booking, today, onOpen }: { booking: LocalBooking; today: string; onOpen: () => void }) {
   const t = tone(booking, today);
   return (
-    <button
-      onClick={onOpen}
-      className="flex w-full items-center gap-3.5 rounded-[14px] bg-white px-4 py-3.5 text-left"
-    >
+    <button onClick={onOpen} className="flex w-full items-center gap-3.5 rounded-[14px] bg-white px-4 py-3.5 text-left">
       <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px]" style={{ background: t.bg }}>
         <Icon d={paths.train} size={22} stroke={t.fg} />
       </span>
@@ -45,6 +54,10 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
   const [selected, setSelected] = useState<string | null>(null);
   const [range, setRange] = useState(7);
   const [scrolledAway, setScrolledAway] = useState(false);
+  const [view, setView] = useState<View>("Month");
+  /** The month to show when the Month view opens, from a tap in the Year view. */
+  const [openMonth, setOpenMonth] = useState<string | null>(null);
+  const [todaySignal, setTodaySignal] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
 
   const byDay = useMemo(() => {
@@ -65,7 +78,11 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
 
   const scrollTo = (selector: string, smooth: boolean, offset = 8) => {
     const el = scroller.current?.querySelector<HTMLElement>(selector);
-    if (el && scroller.current) scroller.current.scrollTo({ top: el.offsetTop - offset, behavior: smooth ? "smooth" : "auto" });
+    if (el && scroller.current)
+      scroller.current.scrollTo({
+        top: el.offsetTop - offset,
+        behavior: smooth ? "smooth" : "auto",
+      });
   };
 
   /** Today turns into a filled button once this month is out of view. */
@@ -76,13 +93,18 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
     const mid = list.scrollTop + 60;
     setScrolledAway(!(month.offsetTop <= mid && month.offsetTop + month.offsetHeight > mid));
   };
-  const away = scrolledAway || (selected !== null && selected !== today);
+  const away = scrolledAway || (view === "Month" && selected !== null && selected !== today);
+  const switchTo = (next: View) => {
+    setView(next);
+    setOpenMonth(null);
+    setScrolledAway(false);
+  };
 
   useEffect(() => {
-    if (bookings) scrollTo(`[data-month="${today.slice(0, 7)}"]`, false);
-    // Only once the bookings have loaded, on first render.
+    if (bookings && view === "Month") scrollTo(`[data-month="${openMonth ?? today.slice(0, 7)}"]`, false);
+    // When the bookings have loaded and each time the Month view opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookings === undefined]);
+  }, [bookings === undefined, view]);
 
   const pick = (day: string) => {
     setSelected(day);
@@ -91,12 +113,13 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
   };
 
   const agenda: { day: string; items: LocalBooking[] }[] = [];
-  if (selected) for (let i = 0; i <= range; i++) {
-    const day = plusDays(selected, i);
-    const items = byDay.get(day);
-    if (items || i === 0) agenda.push({ day, items: items ?? [] });
-  }
-  const addFor = selected && selected >= today ? selected : undefined;
+  if (selected)
+    for (let i = 0; i <= range; i++) {
+      const day = plusDays(selected, i);
+      const items = byDay.get(day);
+      if (items || i === 0) agenda.push({ day, items: items ?? [] });
+    }
+  const addFor = view === "Month" && selected && selected >= today ? selected : undefined;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-white">
@@ -106,7 +129,9 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
         <button
           onClick={() => {
             setSelected(null);
-            scrollTo(`[data-month="${today.slice(0, 7)}"]`, true);
+            setScrolledAway(false);
+            if (view === "Month") scrollTo(`[data-month="${today.slice(0, 7)}"]`, true);
+            else setTodaySignal(todaySignal + 1);
           }}
           className={`my-1 h-9 rounded-full px-3.5 text-[17px] transition-colors ${away ? "bg-today font-bold text-white" : "text-today"}`}
         >
@@ -117,108 +142,164 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
         </button>
       </div>
 
-      <div className="grid grid-cols-7 border-b-[0.5px] border-[#d1d1d6] px-3 pt-2 pb-1.5">
-        {WEEKDAYS.map((d, i) => (
-          <span key={i} className="text-center text-[13px] text-secondary">
-            {d}
-          </span>
-        ))}
+      <div className="px-5 pt-2 pb-3">
+        <div role="group" aria-label="Calendar view" className="grid grid-cols-5 gap-0.5 rounded-xl bg-[#eeeef0] p-[3px]">
+          {VIEWS.map((v) => (
+            <button
+              key={v}
+              onClick={() => switchTo(v)}
+              aria-pressed={v === view}
+              className={`h-[38px] rounded-[10px] text-sm whitespace-nowrap transition-colors ${v === view ? "bg-white font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "font-medium"}`}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* The panel floats over the list, which keeps its full height: a swipe right after closing scrolls at once. */}
-      <div className="relative min-h-0 flex-1">
-      <div ref={scroller} onScroll={onScroll} className={`relative h-full overflow-y-auto overscroll-contain px-3 ${selected ? "pb-[360px]" : ""}`}>
-        {months.map((month) => {
-          const key = format(month, "yyyy-MM");
-          const blanks = getDay(month);
-          return (
-            <section key={key} data-month={key} className="flex flex-col gap-1.5 pt-4 pb-2">
-              <h2 className={`px-2 text-[22px] font-bold ${key === today.slice(0, 7) ? "text-today" : ""}`}>
-                {format(month, month.getFullYear() === parseISO(today).getFullYear() ? "MMMM" : "MMMM yyyy")}
-              </h2>
-              <div className="grid grid-cols-7">
-                {Array.from({ length: blanks }, (_, i) => (
-                  <span key={`b${i}`} />
-                ))}
-                {Array.from({ length: getDaysInMonth(month) }, (_, i) => {
-                  const day = `${key}-${String(i + 1).padStart(2, "0")}`;
-                  const items = byDay.get(day) ?? [];
-                  const isToday = day === today;
-                  const isSelected = day === selected;
-                  return (
-                    <button
-                      key={day}
-                      data-day={day}
-                      onClick={() => pick(day)}
-                      aria-label={`${format(parseISO(day), "EEEE d MMMM yyyy")}${items.length ? `, ${items.length} ticket${items.length > 1 ? "s" : ""}` : ""}${isToday ? ", today" : ""}`}
-                      className="group flex h-[50px] min-w-0 flex-col items-center gap-[3px] pt-1 hover:filter-none!"
-                    >
-                      <span
-                        className={`flex size-8 items-center justify-center rounded-full text-lg transition-colors ${
-                          isSelected ? `font-bold text-white ${isToday ? "bg-today" : "bg-label"}` : `group-hover:bg-separator ${isToday ? "font-bold text-today" : day < today ? "text-[#8e8e93]" : items.length ? "font-bold" : ""}`
-                        }`}
-                      >
-                        {i + 1}
-                      </span>
-                      <span className="flex h-1.5 gap-[3px]">
-                        {items.slice(0, 3).map((b) => (
-                          <span key={b.id} className="size-1.5 rounded-full" style={{ background: tone(b, today).dot }} />
-                        ))}
+      {view === "Month" && (
+        <>
+          <div className="grid grid-cols-7 border-b-[0.5px] border-[#d1d1d6] px-3 pt-2 pb-1.5">
+            {WEEKDAYS.map((d, i) => (
+              <span key={i} className="text-center text-[13px] text-secondary">
+                {d}
+              </span>
+            ))}
+          </div>
+
+          {/* The panel floats over the list, which keeps its full height: a swipe right after closing scrolls at once. */}
+          <div className="relative min-h-0 flex-1">
+            <div
+              ref={scroller}
+              onScroll={onScroll}
+              className={`relative h-full overflow-y-auto overscroll-contain px-3 ${selected ? "pb-[360px]" : ""}`}
+            >
+              {months.map((month) => {
+                const key = format(month, "yyyy-MM");
+                const blanks = getDay(month);
+                return (
+                  <section key={key} data-month={key} className="flex flex-col gap-1.5 pt-4 pb-2">
+                    <h2 className={`px-2 text-[22px] font-bold ${key === today.slice(0, 7) ? "text-today" : ""}`}>
+                      {format(month, month.getFullYear() === parseISO(today).getFullYear() ? "MMMM" : "MMMM yyyy")}
+                    </h2>
+                    <div className="grid grid-cols-7">
+                      {Array.from({ length: blanks }, (_, i) => (
+                        <span key={`b${i}`} />
+                      ))}
+                      {Array.from({ length: getDaysInMonth(month) }, (_, i) => {
+                        const day = `${key}-${String(i + 1).padStart(2, "0")}`;
+                        const items = byDay.get(day) ?? [];
+                        const isToday = day === today;
+                        const isSelected = day === selected;
+                        return (
+                          <button
+                            key={day}
+                            data-day={day}
+                            onClick={() => pick(day)}
+                            aria-label={`${format(parseISO(day), "EEEE d MMMM yyyy")}${items.length ? `, ${items.length} ticket${items.length > 1 ? "s" : ""}` : ""}${isToday ? ", today" : ""}`}
+                            className="group flex h-[50px] min-w-0 flex-col items-center gap-[3px] pt-1 hover:filter-none!"
+                          >
+                            <span
+                              className={`flex size-8 items-center justify-center rounded-full text-lg transition-colors ${
+                                isSelected
+                                  ? `font-bold text-white ${isToday ? "bg-today" : "bg-label"}`
+                                  : `group-hover:bg-separator ${isToday ? "font-bold text-today" : day < today ? "text-[#8e8e93]" : items.length ? "font-bold" : ""}`
+                              }`}
+                            >
+                              {i + 1}
+                            </span>
+                            <span className="flex h-1.5 gap-[3px]">
+                              {items.slice(0, 3).map((b) => (
+                                <span key={b.id} className="size-1.5 rounded-full" style={{ background: tone(b, today).dot }} />
+                              ))}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+
+            <AnimatePresence>
+              {selected && (
+                <motion.div
+                  initial={{ y: "100%" }}
+                  animate={{ y: 0 }}
+                  exit={{
+                    y: "100%",
+                    pointerEvents: "none",
+                    transition: { duration: 0.2, ease: "easeIn" },
+                  }}
+                  transition={{ type: "spring", damping: 30, stiffness: 300 }}
+                  drag="y"
+                  dragConstraints={{ top: 0, bottom: 0 }}
+                  dragElastic={{ top: 0, bottom: 0.6 }}
+                  onDragEnd={(_, info) => info.offset.y > 80 && setSelected(null)}
+                  className="absolute inset-x-0 bottom-0 flex h-[360px] flex-col rounded-t-3xl bg-grouped shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.18)]"
+                >
+                  <div className="flex justify-center pt-2">
+                    <span className="h-[5px] w-9 rounded-full bg-[#c7c7cc]" />
+                  </div>
+                  <div className="flex items-center py-1.5 pr-3 pl-5">
+                    <h2 className="flex-1 text-[22px] font-bold">{dayLabel(selected)}</h2>
+                    <button onClick={() => setSelected(null)} aria-label="Close" className="flex size-11 items-center justify-center">
+                      <span className="flex size-[30px] items-center justify-center rounded-full bg-[#e3e3e8]">
+                        <Icon d={paths.close} size={14} stroke="#6e6e73" width={3} />
                       </span>
                     </button>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+                  </div>
+                  <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-5 pt-1 pb-4">
+                    {agenda.map(({ day, items }) => (
+                      <div key={day} className="flex flex-col gap-2.5">
+                        {day !== selected && <span className="pt-2 text-[17px] font-bold">{dayLabel(day)}</span>}
+                        {day === selected && !items.length && <span className="py-1 text-[17px] text-secondary">No tickets this day</span>}
+                        {items.map((b) => (
+                          <TicketRow key={b.id} booking={b} today={today} onOpen={() => onOpen(b.id)} />
+                        ))}
+                      </div>
+                    ))}
+                    {agenda.length === 1 && <span className="text-[15px] text-secondary">No other trips in the next {range} days</span>}
+                    <button onClick={() => setRange(range + 30)} className="min-h-11 self-center text-[17px] text-link">
+                      Show more
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </>
+      )}
+      {view === "Week" && <WeekView byDay={byDay} months={months} today={today} todaySignal={todaySignal} onAway={setScrolledAway} onOpen={onOpen} />}
+      {(view === "Day" || view === "3 Days") && (
+        <DaysView
+          key={view}
+          columns={view === "Day" ? 1 : 3}
+          byDay={byDay}
+          months={months}
+          today={today}
+          todaySignal={todaySignal}
+          onAway={setScrolledAway}
+          onOpen={onOpen}
+        />
+      )}
+      {view === "Year" && (
+        <YearView
+          byDay={byDay}
+          months={months}
+          today={today}
+          todaySignal={todaySignal}
+          onAway={setScrolledAway}
+          onPickMonth={(month) => {
+            setOpenMonth(month);
+            setView("Month");
+            setScrolledAway(month !== today.slice(0, 7));
+          }}
+        />
+      )}
 
-      <AnimatePresence>
-        {selected && (
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%", pointerEvents: "none", transition: { duration: 0.2, ease: "easeIn" } }}
-            transition={{ type: "spring", damping: 30, stiffness: 300 }}
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.6 }}
-            onDragEnd={(_, info) => info.offset.y > 80 && setSelected(null)}
-            className="absolute inset-x-0 bottom-0 flex h-[360px] flex-col rounded-t-3xl bg-grouped shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.18)]"
-          >
-            <div className="flex justify-center pt-2">
-              <span className="h-[5px] w-9 rounded-full bg-[#c7c7cc]" />
-            </div>
-            <div className="flex items-center py-1.5 pr-3 pl-5">
-              <h2 className="flex-1 text-[22px] font-bold">{dayLabel(selected)}</h2>
-              <button onClick={() => setSelected(null)} aria-label="Close" className="flex size-11 items-center justify-center">
-                <span className="flex size-[30px] items-center justify-center rounded-full bg-[#e3e3e8]">
-                  <Icon d={paths.close} size={14} stroke="#6e6e73" width={3} />
-                </span>
-              </button>
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-5 pt-1 pb-4">
-              {agenda.map(({ day, items }) => (
-                <div key={day} className="flex flex-col gap-2.5">
-                  {day !== selected && <span className="pt-2 text-[17px] font-bold">{dayLabel(day)}</span>}
-                  {day === selected && !items.length && <span className="py-1 text-[17px] text-secondary">No tickets this day</span>}
-                  {items.map((b) => (
-                    <TicketRow key={b.id} booking={b} today={today} onOpen={() => onOpen(b.id)} />
-                  ))}
-                </div>
-              ))}
-              {agenda.length === 1 && <span className="text-[15px] text-secondary">No other trips in the next {range} days</span>}
-              <button onClick={() => setRange(range + 30)} className="min-h-11 self-center text-[17px] text-link">
-                Show more
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      </div>
-
-      <div className={`px-5 pt-3 pb-3.5 ${selected ? "bg-grouped" : "bg-white"}`}>
+      <div className={`px-5 pt-3 pb-3.5 ${view === "Month" && !selected ? "bg-white" : "bg-grouped"}`}>
         <BigButton onClick={() => onAdd(addFor)}>
           <Icon d={paths.plus} size={22} width={2.8} />
           {addFor ? `Add Ticket for ${format(parseISO(addFor), "d MMM")}` : "Add Ticket"}

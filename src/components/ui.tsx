@@ -80,6 +80,7 @@ export const paths = {
   settings:
     "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
   offline: "M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M3 3l18 18",
+  archive: "M4.5 4h15A1.5 1.5 0 0 1 21 5.5v2A1.5 1.5 0 0 1 19.5 9h-15A1.5 1.5 0 0 1 3 7.5v-2A1.5 1.5 0 0 1 4.5 4zM5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5",
 };
 
@@ -131,17 +132,18 @@ export const SectionTitle = ({ children }: { children: ReactNode }) => (
   <h2 className="px-4 text-[13px] tracking-wide text-secondary uppercase">{children}</h2>
 );
 
-export type Tab = "calendar" | "trips" | "settings";
+export type Tab = "calendar" | "trips" | "archive" | "settings";
 
 const tabs: { id: Tab; label: string; icon: string }[] = [
   { id: "calendar", label: "Calendar", icon: paths.calendar },
   { id: "trips", label: "Trips", icon: paths.list },
+  { id: "archive", label: "Archive", icon: paths.archive },
   { id: "settings", label: "Settings", icon: paths.settings },
 ];
 
 export function TabBar({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
   return (
-    <nav className="grid shrink-0 grid-cols-3 border-t-[0.5px] border-[#c6c6c8] bg-[#f9f9f9]/95 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur">
+    <nav className="grid shrink-0 grid-cols-4 border-t-[0.5px] border-[#c6c6c8] bg-[#f9f9f9]/95 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur">
       {tabs.map((t) => (
         <button
           key={t.id}

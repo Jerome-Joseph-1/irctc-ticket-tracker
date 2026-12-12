@@ -21,7 +21,7 @@ function Field({ label, value, big, sub }: { label: string; value: string; big?:
 }
 
 /** `from` names the screen Back returns to: the calendar back button shows the trip's month, like iOS Calendar. */
-export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "calendar" | "trips"; onBack: () => void; onEdit: () => void }) {
+export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "calendar" | "trips" | "archive"; onBack: () => void; onEdit: () => void }) {
   const booking = useBooking(id);
   const sha = booking?.document?.sha256;
   const onDevice = useHasFile(sha);
@@ -39,7 +39,7 @@ export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "c
       <div className="flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),8px)]">
         <button onClick={onBack} className="-ml-1.5 flex h-11 items-center gap-0.5 text-[17px] text-link">
           <Icon d={paths.back} width={2.6} />
-          {tab === "trips" ? "Trips" : booking.travelDate ? format(parseISO(booking.travelDate), "MMMM") : "Calendar"}
+          {tab === "trips" ? "Trips" : tab === "archive" ? "Archive" : booking.travelDate ? format(parseISO(booking.travelDate), "MMMM") : "Calendar"}
         </button>
         <button onClick={onEdit} className="h-11 text-[17px] text-link">
           Edit
