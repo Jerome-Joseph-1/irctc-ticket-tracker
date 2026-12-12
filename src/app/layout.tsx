@@ -1,6 +1,7 @@
 import { SerwistProvider } from "@serwist/turbopack/react";
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
+import { UpdatePrompt } from "@/components/updates";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </div>
         </SerwistProvider>
+        <UpdatePrompt />
         <Toaster position="top-center" toastOptions={{ className: "!rounded-2xl !text-[15px]" }} />
       </body>
     </html>
