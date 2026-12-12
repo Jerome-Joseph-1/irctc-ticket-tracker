@@ -15,9 +15,9 @@ export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="bg-[#e5e5ea]">
+      <body className="h-full bg-[#e5e5ea]">
         <SerwistProvider swUrl="/serwist/sw.js" reloadOnOnline={false}>
-          <div className="app-column flex h-dvh flex-col overflow-y-auto overscroll-none bg-white min-[481px]:shadow-[0_0_0_0.5px_#d1d1d6,0_8px_40px_rgba(0,0,0,0.08)] lg:max-w-none lg:shadow-none">
+          <div className="app-column flex h-dvh flex-col overflow-y-auto lg:h-full overscroll-none bg-white min-[481px]:shadow-[0_0_0_0.5px_#d1d1d6,0_8px_40px_rgba(0,0,0,0.08)] lg:max-w-none lg:shadow-none">
             {children}
           </div>
         </SerwistProvider>
