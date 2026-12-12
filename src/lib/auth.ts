@@ -15,6 +15,8 @@ export function createAuth(env: Record<string, string | undefined> = process.env
     socialProviders: google,
     emailAndPassword: { enabled: isDevLoginEnabled(env) },
     plugins: [bearer()], // native shells send the session token instead of a cookie
+    // Serverless instances share no memory, so sign-in limits are counted in Postgres.
+    rateLimit: { storage: "database" },
   });
 }
 

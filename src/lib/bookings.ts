@@ -3,7 +3,7 @@ import { and, asc, eq, gt, gte, ilike, inArray, isNull, lt, lte, or, sql } from 
 import type { BookingInput, Booking } from "@/lib/api/schemas";
 import { retention, todayInIndia } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { bookings } from "@/lib/db/schema";
+import { apiLimits, bookings } from "@/lib/db/schema";
 import { deleteObject, documentKey } from "@/lib/storage";
 import { getProvider } from "@/providers";
 
@@ -105,30 +105,58 @@ export async function deleteDocumentIfUnused(userId: string, sha256: string) {
   if (!inUse) await deleteObject(documentKey(userId, sha256));
 }
 
+/** A tombstone keeps no personal data, only the id, so other devices learn about the delete through `/sync`. */
+const tombstone = () => ({
+  deletedAt: new Date(),
+  changeSeq: nextSeq,
+  updatedAt: new Date(),
+  data: {},
+  serviceNumber: null,
+  reference: null,
+  documentSha256: null,
+  documentSize: null,
+  documentUploadedAt: null,
+});
+
 export type DeleteResult = { outcome: "deleted" } | { outcome: "conflict"; booking: Booking };
 
-/** Idempotent. Keeps a tombstone so other devices learn about the delete through `/sync`. */
+/** Idempotent. Keeps a tombstone. */
 export async function deleteBooking(userId: string, id: string, ifMatch?: number): Promise<DeleteResult> {
   const row = await findActive(userId, id);
   if (!row) return { outcome: "deleted" };
   if (ifMatch !== undefined && ifMatch !== row.version) return { outcome: "conflict", booking: toBooking(row) };
   await db
     .update(bookings)
-    .set({
-      deletedAt: new Date(),
-      changeSeq: nextSeq,
-      updatedAt: new Date(),
-      // A tombstone keeps no personal data.
-      data: {},
-      serviceNumber: null,
-      reference: null,
-      documentSha256: null,
-      documentSize: null,
-      documentUploadedAt: null,
-    })
+    .set(tombstone())
     .where(eq(bookings.id, id));
   if (row.documentSha256) await deleteDocumentIfUnused(userId, row.documentSha256);
   return { outcome: "deleted" };
+}
+
+export const TOMBSTONE_DAYS = 90;
+
+/**
+ * Daily: deletes bookings and their PDFs once `server_delete_on` has come, then removes
+ * tombstones older than {@link TOMBSTONE_DAYS} days. Safe to run again.
+ */
+export async function runRetention(today = todayInIndia()) {
+  const expired = await db
+    .select({ id: bookings.id, userId: bookings.userId, documentSha256: bookings.documentSha256 })
+    .from(bookings)
+    .where(and(isNull(bookings.deletedAt), lte(bookings.serverDeleteOn, today)));
+  if (expired.length) {
+    await db
+      .update(bookings)
+      .set(tombstone())
+      .where(inArray(bookings.id, expired.map((r) => r.id)));
+  }
+  for (const row of expired) if (row.documentSha256) await deleteDocumentIfUnused(row.userId, row.documentSha256);
+  const purged = await db
+    .delete(bookings)
+    .where(lt(bookings.deletedAt, sql`now() - make_interval(days => ${TOMBSTONE_DAYS})`))
+    .returning({ id: bookings.id });
+  await db.delete(apiLimits).where(lt(apiLimits.resetAt, sql`now()`));
+  return { expired: expired.length, purged: purged.length };
 }
 
 /** Every change after `cursor`, oldest first. */

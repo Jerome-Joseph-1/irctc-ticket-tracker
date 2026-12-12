@@ -98,6 +98,11 @@ R2 object key: `users/<userId>/<sha256>.pdf`. Users never see other users' keys.
 - Server: Vercel Cron, daily, calls `/api/cron/retention` (protected by `CRON_SECRET`). It deletes
   R2 objects and marks bookings deleted where `server_delete_on <= today`, where
   `server_delete_on = localPurgeOn + 1 year`. Tombstones are kept 90 days for sync, then removed.
+- Limits: each user may make 300 API calls a minute and 60 upload requests an hour (`429` with
+  `Retry-After`), counted in Postgres because serverless instances share no memory. Sign-in limits
+  are Better Auth's, also stored in Postgres.
+- Errors: unexpected server errors are logged as one JSON line with the route (ids replaced) and a
+  stack with quoted values, emails, numbers and query parameters removed. Vercel keeps the logs.
 
 ## 7. Sync
 
@@ -212,7 +217,7 @@ Each item is one branch, merged into `main` when its checks pass.
    screen.
 7. Calendar Day, 3 Days, Week and Year views (done, with the view switcher). Archive tab (done).
 8. Reminders: push subscriptions, settings, QStash scheduling, offline banner.
-9. Server retention cron, rate limits, error reporting with personal data scrubbed.
+9. Server retention cron, rate limits, error reporting with personal data scrubbed (done).
 
 **P2: later.**
 10. Native shells (Capacitor) if the web app is not enough.

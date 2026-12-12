@@ -24,4 +24,4 @@ export const POST = withUser<{ bookingId: string }>(async (req, userId, { bookin
         expiresAt: result.expiresAt,
       });
   }
-});
+}, "upload");

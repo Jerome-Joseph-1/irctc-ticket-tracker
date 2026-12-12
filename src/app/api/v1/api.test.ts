@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { bookings } from "@/lib/db/schema";
+import { apiLimits, bookings } from "@/lib/db/schema";
+import { LIMITS } from "@/lib/rate-limit";
+import * as retention from "../cron/retention/route";
 import { documentKey, readObject } from "@/lib/storage";
 import { params, pdf, request, sha256, signIn } from "../../../../test/api";
 import * as booking from "./bookings/[bookingId]/route";
@@ -330,5 +332,53 @@ describe("documents", () => {
     expect(await readObject(documentKey(await userIdOf(alice), sha256(bytes)))).not.toBeNull();
     await del(alice, id);
     expect(await readObject(documentKey(await userIdOf(alice), sha256(bytes)))).toBeNull();
+  });
+});
+
+describe("retention", () => {
+  const cron = (secret?: string) =>
+    retention.GET(new Request("http://localhost:3000/api/cron/retention", { headers: secret ? { authorization: `Bearer ${secret}` } : {} }));
+
+  it("runs only with the cron secret", async () => {
+    process.env.CRON_SECRET = "cron-secret";
+    expect((await cron()).status).toBe(401);
+    expect((await cron("wrong")).status).toBe(401);
+    expect((await cron("cron-secret")).status).toBe(200);
+  });
+
+  it("deletes bookings and PDFs on their server delete date, then their tombstones", async () => {
+    const [id, kept] = [randomUUID(), randomUUID()];
+    await put(alice, id, ticket);
+    await put(alice, kept, { ...ticket, reference: "1111111111" });
+    const bytes = pdf("expires");
+    await attach(alice, id, bytes);
+    const { nextCursor } = await syncAll(alice);
+    await db.update(bookings).set({ serverDeleteOn: "2020-01-01" }).where(eq(bookings.id, id));
+
+    process.env.CRON_SECRET = "cron-secret";
+    expect((await (await cron("cron-secret")).json()).expired).toBeGreaterThanOrEqual(1);
+    expect((await get(alice, id)).status).toBe(404);
+    expect((await get(alice, kept)).status).toBe(200);
+    expect(await readObject(documentKey(await userIdOf(alice), sha256(bytes)))).toBeNull();
+    expect((await syncAll(alice, nextCursor)).deleted).toEqual([id]);
+
+    await db.update(bookings).set({ deletedAt: sql`now() - interval '91 days'` }).where(eq(bookings.id, id));
+    await cron("cron-secret");
+    expect(await db.query.bookings.findFirst({ where: eq(bookings.id, id) })).toBeUndefined();
+  });
+});
+
+describe("rate limits", () => {
+  it("answers 429 with Retry-After once a user's window is used up", async () => {
+    const carol = await signIn("carol");
+    const key = `api:${await userIdOf(carol)}`;
+    await db.insert(apiLimits).values({ key, count: LIMITS.api.max, resetAt: sql`now() + interval '30 seconds'` });
+    const res = await sync.GET(request("GET", "/sync", { cookie: carol }), params({}));
+    expect(res.status).toBe(429);
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect((await syncAll(alice)).serverTime).toBeDefined();
+
+    await db.update(apiLimits).set({ resetAt: sql`now()` }).where(eq(apiLimits.key, key));
+    expect((await syncAll(carol)).serverTime).toBeDefined();
   });
 });

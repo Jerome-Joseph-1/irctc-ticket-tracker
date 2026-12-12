@@ -564,6 +564,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listBookings: {
@@ -601,6 +602,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getBooking: {
@@ -626,6 +628,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     putBooking: {
@@ -706,6 +709,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     deleteBooking: {
@@ -738,6 +742,7 @@ export interface operations {
                     "application/json": components["schemas"]["Booking"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     createDocumentUpload: {
@@ -787,6 +792,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     completeDocumentUpload: {
@@ -842,6 +848,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getDocument: {
@@ -868,6 +875,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     deleteDocument: {
@@ -904,6 +912,7 @@ export interface operations {
                     "application/json": components["schemas"]["Booking"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getTimetableChanges: {
@@ -931,6 +940,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getTimetableSnapshot: {

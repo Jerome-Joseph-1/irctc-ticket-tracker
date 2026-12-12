@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ticket Tracker API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Backend for an offline-first PWA that stores travel tickets (PDFs), their details, and cached
     timetables. Indian Railways (IRCTC) is the first provider. Other providers (other railways,
@@ -19,7 +19,10 @@ info:
       short-lived presigned URLs, issued only to the owner.
     - **Retention.** `localPurgeOn` = travel date + 7 days (Asia/Kolkata calendar date). The device
       deletes its PDF copy on that date. The server keeps the booking and PDF until
-      `serverDeleteOn` = `localPurgeOn` + 1 year.
+      `serverDeleteOn` = `localPurgeOn` + 1 year. On that date the booking is deleted and reaches
+      devices through `/sync` like any delete. Delete records are kept 90 days.
+    - **Rate limits.** Each user may make 300 calls a minute, and 60 upload requests an hour.
+      Past that, `429` with `Retry-After` in seconds.
     - **Auth.** Sign-in is handled by Better Auth under `/api/auth/*` (Google OAuth 2.0). It is outside
       this contract. Every operation here needs the session cookie (web) or a bearer token
       (native shells), unless it says otherwise.
@@ -97,6 +100,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '410':
           description: The cursor is older than the server keeps changes. Start again with no cursor.
           content:
@@ -186,6 +191,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /bookings/{bookingId}:
     parameters:
@@ -206,6 +213,8 @@ paths:
                 $ref: '#/components/schemas/Booking'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '404':
           $ref: '#/components/responses/NotFound'
     put:
@@ -250,6 +259,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '404':
           description: |
             `If-Match` was sent but the booking no longer exists (deleted on another device), or
@@ -287,6 +298,8 @@ paths:
           description: Deleted, or already deleted
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '412':
           description: Changed since the given version
           content:
@@ -326,6 +339,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '404':
           $ref: '#/components/responses/NotFound'
         '412':
@@ -367,6 +382,8 @@ paths:
                 $ref: '#/components/schemas/Booking'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -413,6 +430,8 @@ paths:
                 $ref: '#/components/schemas/DocumentDownload'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '404':
           $ref: '#/components/responses/NotFound'
     delete:
@@ -434,6 +453,8 @@ paths:
                 $ref: '#/components/schemas/Booking'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '404':
           $ref: '#/components/responses/NotFound'
         '412':
@@ -472,6 +493,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -527,10 +550,10 @@ paths:
                 $ref: '#/components/schemas/Schedule'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '503':
           description: The upstream source is down
           content:

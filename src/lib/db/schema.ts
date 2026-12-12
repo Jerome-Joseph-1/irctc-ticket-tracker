@@ -52,3 +52,10 @@ export const schedules = pgTable(
   },
   (t) => [primaryKey({ columns: [t.kind, t.serviceNumber] })],
 );
+
+/** Fixed-window request counters for the API, one row per user and rule. */
+export const apiLimits = pgTable("api_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+});

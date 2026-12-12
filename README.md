@@ -46,6 +46,7 @@ npm run test
    | `S3_REGION` | `auto` |
    | `S3_BUCKET` | Bucket name |
    | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | From the R2 API token |
+   | `CRON_SECRET` | `openssl rand -base64 32`. The daily retention job (`vercel.json`) runs only with it |
 
    Do not set `DEV_LOGIN`. Password sign-in is refused on Vercel anyway.
 4. Deploy. The build runs the database migrations (`vercel-build`).
