@@ -34,12 +34,14 @@ Phone / browser (PWA)                               Vercel (Next.js)            
 | Validation | `zod` | Request and provider validation |
 | API types from spec | `openapi-typescript`, `openapi-fetch` | Types generated from `api/openapi.yaml`. The client is typed. Server zod schemas are checked against these types, so drift fails the build |
 | On-device store | `dexie`, `dexie-react-hooks` | IndexedDB with live queries for the UI |
-| Offline / PWA | `@serwist/next` | Service worker, precaching, Background Sync |
+| Offline / PWA | `@serwist/turbopack`, `serwist` | Service worker and precaching. Works with Turbopack builds. Sync runs on the triggers in section 7 |
 | PDF text | `pdfjs-dist` | Runs in a Web Worker |
 | Dates and time zones | `date-fns`, `@date-fns/tz` | IST calendar-date maths |
 | Styling | `tailwindcss` | Matches the board with little CSS |
 | Bottom sheets | `vaul` | iOS-like sheets, drag to dismiss |
 | Motion | `motion` | Springs, respects reduced motion |
+| Date picker | `@daypicker/react` | Calendar with month and year dropdowns |
+| Short messages | `sonner` | "Ticket added", "Already added" |
 | Long lists / calendar | `@tanstack/react-virtual` | Smooth scrolling across years of months |
 | Reminders | `web-push`, `@upstash/qstash` | Web Push (VAPID). QStash fires each reminder at its exact time (Vercel Hobby cron runs once a day) |
 | Tests | `vitest`, `@playwright/test` | Unit, API and offline end-to-end |
@@ -55,10 +57,8 @@ Anything specific to one ticket type is a **provider**.
 export interface Provider {
   kind: string;                 // "rail.in.irctc", later "flight", "rail.uk.national-rail", ...
   label: string;                // "Indian Railways (IRCTC)"
-  detect(text: string): number; // 0..1, confidence that this PDF belongs to the provider
-  extract(text: string): Extraction;           // fields + per-field confidence
-  details: z.ZodType;                         // provider-specific extra fields
-  schedule?: ScheduleSource;                  // optional, server side
+  details: z.ZodType;           // provider-specific extra fields
+  parse?(items: TextItem[]): ParsedTicket | null; // reads a PDF's positioned text, null if not ours
 }
 ```
 
@@ -188,18 +188,21 @@ npm run storage:init
 npm run dev                   # sign in with any username and a password of 8+ characters
 ```
 
+The service worker only precaches in a production build (`npm run build && npm start`). Dev login
+is off there, so test offline with a session cookie made on the dev server first.
+
 ## 13. Build order
 
 Each item is one branch, merged into `main` when its checks pass.
 
 **P0: a usable app to deploy.**
 1. Foundation (done). Next.js, Drizzle schema and migrations, Better Auth with guarded dev login, CI.
-2. API: `/me`, `/sync`, `/bookings`, documents (upload, download, remove), ownership checks.
+2. API (done): `/me`, `/sync`, `/bookings`, documents (upload, download, remove), ownership checks.
    Integration tests against Postgres and a local S3 server.
-3. IRCTC provider: PDF reading as in section 8, both known layouts, several passengers.
-4. Offline core: Dexie store, outbox, sync loop and status pill, service worker, PDF cache,
+3. IRCTC provider (done): PDF reading as in section 8, both known layouts, several passengers.
+4. Offline core (done): Dexie store, outbox, sync loop and status pill, service worker, PDF cache,
    device purge, installable manifest.
-5. Screens: Sign in, Calendar month view with the tapped-day list, Add ticket (choose PDF, check
+5. Screens (done): Sign in, Calendar month view with the tapped-day list, Add ticket (choose PDF, check
    details, date picker), Ticket (open PDF), Edit and delete, Trips list, Settings (sync now,
    download again, sign out).
 

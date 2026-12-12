@@ -27,3 +27,32 @@ Tests need the same two services (`npm run test` creates its own database and bu
 createdb -h localhost -U app tickets_test
 npm run test
 ```
+
+## Deploy (Vercel)
+
+1. Create a Postgres database (for example Neon) and an R2 bucket with an R2 API token
+   (Object Read & Write on that bucket).
+2. Create a Google OAuth client. Authorised redirect URI:
+   `https://<your domain>/api/auth/callback/google`.
+3. In Vercel, import the repository and set these environment variables:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | Postgres connection string |
+   | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
+   | `BETTER_AUTH_URL` | `https://<your domain>` |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From step 2 |
+   | `S3_ENDPOINT` | `https://<account id>.r2.cloudflarestorage.com` |
+   | `S3_REGION` | `auto` |
+   | `S3_BUCKET` | Bucket name |
+   | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | From the R2 API token |
+
+   Do not set `DEV_LOGIN`. Password sign-in is refused on Vercel anyway.
+4. Deploy. The build runs the database migrations (`vercel-build`).
+5. Let the app upload to the bucket. In Cloudflare: R2, the bucket, Settings, CORS policy:
+
+   ```json
+   [{ "AllowedOrigins": ["https://<your domain>"], "AllowedMethods": ["GET", "PUT"], "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 86400 }]
+   ```
+6. Open the site on your phone and add it to the Home Screen (Safari: Share, Add to Home Screen.
+   Chrome: Install app).
