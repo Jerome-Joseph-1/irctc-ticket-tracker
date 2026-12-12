@@ -1,0 +1,995 @@
+openapi: 3.0.3
+info:
+  title: Ticket Tracker API
+  version: 0.2.0
+  description: |
+    Backend for an offline-first PWA that stores travel tickets (PDFs), their details, and cached
+    timetables. Indian Railways (IRCTC) is the first provider. Other providers (other railways,
+    flights) are added by registering a new `kind`, without changing this contract.
+
+    Rules this contract enforces:
+    - **Generic bookings.** Every booking has a `kind` (e.g. `rail.in.irctc`). Shared fields are
+      typed here. Provider-specific extras go in `details`, which the server validates with that
+      provider's schema (`422` when invalid).
+    - **Offline first.** The client generates booking ids (UUID v4). Every write is idempotent and
+      safe to retry.
+    - **Few calls.** `GET /sync` returns all changes since a cursor in one call.
+      `POST /schedules/lookup` refreshes every cached timetable in one call.
+    - **Documents bypass the API.** PDFs are uploaded to and downloaded from object storage with
+      short-lived presigned URLs, issued only to the owner.
+    - **Retention.** `localPurgeOn` = travel date + 7 days (Asia/Kolkata calendar date). The device
+      deletes its PDF copy on that date. The server keeps the booking and PDF until
+      `serverDeleteOn` = `localPurgeOn` + 1 year.
+    - **Auth.** Sign-in is handled by Auth.js under `/api/auth/*` (Google OAuth 2.0). It is outside
+      this contract. Every operation here needs the session cookie.
+    - **Dates** are calendar dates (`YYYY-MM-DD`) in the booking's local time zone
+      (Asia/Kolkata for IRCTC). Instants are RFC 3339 UTC.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+tags:
+  - name: Account
+    description: The signed-in user
+  - name: Sync
+    description: One-call delta sync for offline devices
+  - name: Bookings
+    description: Booking details, search and filters
+  - name: Documents
+    description: Ticket PDFs in object storage
+  - name: Schedules
+    description: Cached timetables, keyed by provider and service number
+
+paths:
+  /me:
+    get:
+      tags: [Account]
+      operationId: getMe
+      summary: The signed-in user
+      responses:
+        '200':
+          description: The user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /sync:
+    get:
+      tags: [Sync]
+      operationId: sync
+      summary: All booking changes since a cursor, in one call
+      description: |
+        Returns bookings created, updated or deleted since `cursor`, oldest change first. With no
+        cursor it returns everything (first sign-in on a device). Past bookings are included, so
+        the Archive list works offline. Documents are never included.
+
+        The client calls this when the app opens, when the network returns, and after its outbox
+        drains. It never polls more often than every 15 minutes.
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from the previous response's `nextCursor`
+          schema:
+            type: string
+            maxLength: 512
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 200
+      responses:
+        '200':
+          description: Changes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '410':
+          description: The cursor is older than the server keeps changes. Start again with no cursor.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /bookings:
+    get:
+      tags: [Bookings]
+      operationId: listBookings
+      summary: Search and filter bookings
+      description: |
+        The app filters its local copy first. It calls this only to search past what is on the
+        device. Filters combine with AND.
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [upcoming, past, undated, all]
+            default: all
+        - name: kind
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 20
+            items:
+              $ref: '#/components/schemas/Kind'
+        - name: serviceNumber
+          in: query
+          description: One or more train or flight numbers
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 20
+            items:
+              $ref: '#/components/schemas/ServiceNumber'
+        - name: 'on'
+          in: query
+          description: Exact travel date. Cannot be combined with `after` or `before`.
+          schema:
+            type: string
+            format: date
+        - name: after
+          in: query
+          description: Travel date on or after this date
+          schema:
+            type: string
+            format: date
+        - name: before
+          in: query
+          description: Travel date on or before this date
+          schema:
+            type: string
+            format: date
+        - name: q
+          in: query
+          description: Free text matched against service number, place code or name, and reference
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            maxLength: 512
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: Bookings, ordered by travel date then departure time
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /bookings/{bookingId}:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    get:
+      tags: [Bookings]
+      operationId: getBooking
+      summary: One booking
+      responses:
+        '200':
+          description: The booking
+          headers:
+            ETag:
+              $ref: '#/components/headers/VersionETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Bookings]
+      operationId: putBooking
+      summary: Create or update a booking (idempotent)
+      description: |
+        - No booking with this id: created (201). `If-Match` must be absent.
+        - Booking exists: `If-Match` with its current version is required. A stale version returns
+          412 with the server's copy, so the client can merge.
+        - Same body sent again (a retried queued write): 200, unchanged version.
+        - `kind` cannot change after creation.
+        All fields except `kind` are optional. A booking can exist with only a document.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingInput'
+      responses:
+        '200':
+          description: Updated, or an unchanged retry
+          headers:
+            ETag:
+              $ref: '#/components/headers/VersionETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '201':
+          description: Created
+          headers:
+            ETag:
+              $ref: '#/components/headers/VersionETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '412':
+          description: Changed on another device. The body holds the server's copy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '422':
+          description: Unknown `kind`, or `details` invalid for that kind
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          description: The booking exists and `If-Match` was not sent
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags: [Bookings]
+      operationId: deleteBooking
+      summary: Delete a booking and its document (idempotent)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted, or already deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '412':
+          description: Changed since the given version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+
+  /bookings/{bookingId}/document/upload-url:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    post:
+      tags: [Documents]
+      operationId: createDocumentUpload
+      summary: Get a presigned URL to upload the booking's PDF
+      description: |
+        The client sends the PDF's SHA-256 and size.
+        - `stored`: this exact file is already attached. Nothing to upload.
+        - `duplicate`: the user already has this file on another booking (`existingBookingId`).
+        - `upload`: PUT the file to `url` with `headers`, then call `.../document/complete`.
+        Replacing a different attached file needs `If-Match` with the booking version.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUploadRequest'
+      responses:
+        '200':
+          description: What to do next
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUploadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          description: A different document is attached and `If-Match` was missing or stale
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Larger than 10 MB
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /bookings/{bookingId}/document/complete:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    post:
+      tags: [Documents]
+      operationId: completeDocumentUpload
+      summary: Attach an uploaded PDF after the server checks it
+      description: |
+        The server checks that the object exists under the user's namespace, that its size and
+        SHA-256 match, and that it starts with `%PDF-`. It then attaches the object to the booking.
+        Calling this again after success returns 200 with the same result.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentCompleteRequest'
+      responses:
+        '200':
+          description: Attached
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Nothing was uploaded, or the upload URL expired
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: Not a PDF. The object is deleted.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Size or SHA-256 does not match. The object is deleted.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /bookings/{bookingId}/document:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    get:
+      tags: [Documents]
+      operationId: getDocument
+      summary: A short-lived download URL for the owner
+      description: |
+        Checks that the caller owns the booking, then returns a presigned URL valid for 60 seconds.
+        The client keeps the PDF in IndexedDB by SHA-256, so it downloads each file at most once per
+        device while the booking is within its device window.
+      responses:
+        '200':
+          description: Download URL
+          headers:
+            Cache-Control:
+              description: Always `no-store`
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentDownload'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          description: Deleted after the retention period
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /schedules/{kind}/{serviceNumber}:
+    get:
+      tags: [Schedules]
+      operationId: getSchedule
+      summary: One timetable (conditional)
+      description: |
+        The server reads timetables from the provider's upstream source and caches each for 24 hours,
+        so many users asking for the same service cost one upstream call.
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Kind'
+        - name: serviceNumber
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ServiceNumber'
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The timetable
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+        '304':
+          description: Not modified
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The upstream source is down and nothing is cached
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /schedules/lookup:
+    post:
+      tags: [Schedules]
+      operationId: lookupSchedules
+      summary: Refresh many cached timetables in one call
+      description: |
+        The client sends every service it needs, with the ETag of its cached copy if any. A full
+        timetable comes back only for services that are new to the client or have changed. The
+        client calls this at most once per 24 hours per service, and only when online.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleLookupRequest'
+      responses:
+        '200':
+          description: One result per requested service, in request order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleLookupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Secure-authjs.session-token
+      description: Auth.js session cookie (httpOnly). Locally over http the name has no `__Secure-` prefix.
+
+  parameters:
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      schema:
+        type: string
+
+  headers:
+    VersionETag:
+      description: The booking version, quoted, e.g. `"7"`. Send it back in `If-Match`.
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: The request is malformed or a field is invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Not signed in, or the session expired
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Not found, or not the caller's (the two are indistinguishable on purpose)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Rate limited
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Kind:
+      type: string
+      description: Provider id, dot-separated, e.g. `rail.in.irctc`, `flight`
+      pattern: '^[a-z0-9]+(\.[a-z0-9-]+)*$'
+      maxLength: 64
+      example: rail.in.irctc
+    ServiceNumber:
+      type: string
+      description: Train or flight number. Each provider applies its own stricter format.
+      pattern: '^[A-Za-z0-9-]{1,12}$'
+      example: '12951'
+    Sha256:
+      type: string
+      pattern: '^[a-f0-9]{64}$'
+
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        image:
+          type: string
+          format: uri
+          nullable: true
+
+    Place:
+      type: object
+      additionalProperties: false
+      description: A station or airport
+      properties:
+        code:
+          type: string
+          maxLength: 8
+          example: MMCT
+        name:
+          type: string
+          maxLength: 80
+          example: Mumbai Central
+
+    SeatStatus:
+      type: object
+      additionalProperties: false
+      description: |
+        A traveller's seat or booking status. `raw` keeps the text exactly as printed, e.g.
+        `CNF/B4/23/LOWER`, `RAC/12`, `WL/34`. `status` values are provider-defined (IRCTC: CNF, RAC,
+        WL, RLWL, PQWL, GNWL, TQWL, CAN).
+      properties:
+        raw:
+          type: string
+          maxLength: 40
+        status:
+          type: string
+          maxLength: 12
+        coach:
+          type: string
+          maxLength: 8
+          nullable: true
+        seat:
+          type: string
+          maxLength: 8
+          nullable: true
+        seatType:
+          type: string
+          maxLength: 16
+          nullable: true
+          example: LOWER
+        waitlistNumber:
+          type: integer
+          minimum: 1
+          nullable: true
+
+    Traveller:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        age:
+          type: integer
+          minimum: 0
+          maximum: 125
+          nullable: true
+        gender:
+          type: string
+          enum: [M, F, T]
+          nullable: true
+        bookingStatus:
+          $ref: '#/components/schemas/SeatStatus'
+        currentStatus:
+          $ref: '#/components/schemas/SeatStatus'
+
+    BookingFields:
+      type: object
+      description: Generic fields. All optional. `null` clears a field.
+      properties:
+        travelDate:
+          type: string
+          format: date
+          nullable: true
+          description: Departure date at the boarding place. `null` means "Needs a date".
+        serviceNumber:
+          type: string
+          pattern: '^[A-Za-z0-9-]{1,12}$'
+          nullable: true
+        serviceName:
+          type: string
+          maxLength: 80
+          nullable: true
+        reference:
+          type: string
+          maxLength: 32
+          nullable: true
+          description: PNR or booking reference
+        origin:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Place'
+          nullable: true
+        destination:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Place'
+          nullable: true
+        boardingAt:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/Place'
+          nullable: true
+        departureTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          nullable: true
+        arrivalTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          nullable: true
+        arrivalDayOffset:
+          type: integer
+          minimum: 0
+          maximum: 5
+          nullable: true
+        travelClass:
+          type: string
+          maxLength: 16
+          nullable: true
+        travellers:
+          type: array
+          maxItems: 9
+          items:
+            $ref: '#/components/schemas/Traveller'
+        details:
+          type: object
+          additionalProperties: true
+          description: Provider-specific fields, validated by the provider for `kind`
+        fieldSources:
+          type: object
+          description: Which fields came from the PDF (`extracted`) and which the user typed (`user`)
+          additionalProperties:
+            type: string
+            enum: [extracted, user]
+
+    BookingInput:
+      allOf:
+        - $ref: '#/components/schemas/BookingFields'
+        - type: object
+          required: [kind]
+          properties:
+            kind:
+              $ref: '#/components/schemas/Kind'
+
+    DocumentInfo:
+      type: object
+      required: [sha256, sizeBytes, uploadedAt]
+      properties:
+        sha256:
+          $ref: '#/components/schemas/Sha256'
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+        uploadedAt:
+          type: string
+          format: date-time
+
+    Booking:
+      allOf:
+        - $ref: '#/components/schemas/BookingInput'
+        - type: object
+          required: [id, version, status, createdAt, updatedAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            version:
+              type: integer
+              minimum: 1
+            status:
+              type: string
+              enum: [upcoming, past, undated]
+            document:
+              type: object
+              allOf:
+                - $ref: '#/components/schemas/DocumentInfo'
+              nullable: true
+            localPurgeOn:
+              type: string
+              format: date
+              description: travelDate + 7 days. Undated bookings use the date added + 120 days.
+            serverDeleteOn:
+              type: string
+              format: date
+              description: localPurgeOn + 1 year
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    BookingPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Booking'
+        nextCursor:
+          type: string
+          nullable: true
+
+    SyncPage:
+      type: object
+      required: [changed, deleted, nextCursor, hasMore, serverTime]
+      properties:
+        changed:
+          type: array
+          items:
+            $ref: '#/components/schemas/Booking'
+        deleted:
+          type: array
+          description: Ids deleted by the user or by retention
+          items:
+            type: string
+            format: uuid
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+        serverTime:
+          type: string
+          format: date-time
+          description: Lets the client detect a wrong device clock before applying purge dates
+
+    DocumentUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [sha256, sizeBytes]
+      properties:
+        sha256:
+          $ref: '#/components/schemas/Sha256'
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+
+    DocumentUploadResponse:
+      type: object
+      required: [result]
+      properties:
+        result:
+          type: string
+          enum: [upload, stored, duplicate]
+        url:
+          type: string
+          format: uri
+          description: Present when `result` is `upload`
+        headers:
+          type: object
+          description: Headers to send with the PUT (content type, length, checksum)
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+        existingBookingId:
+          type: string
+          format: uuid
+          description: Present when `result` is `duplicate`
+
+    DocumentDownload:
+      type: object
+      required: [url, expiresAt, sha256]
+      properties:
+        url:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        sha256:
+          $ref: '#/components/schemas/Sha256'
+
+    DocumentCompleteRequest:
+      type: object
+      additionalProperties: false
+      required: [sha256]
+      properties:
+        sha256:
+          $ref: '#/components/schemas/Sha256'
+
+    StopTime:
+      type: object
+      required: [seq, place, dayOffset]
+      properties:
+        seq:
+          type: integer
+          minimum: 1
+        place:
+          $ref: '#/components/schemas/Place'
+        arrival:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          nullable: true
+          description: null at the origin
+        departure:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          nullable: true
+          description: null at the destination
+        dayOffset:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: Days after the service's start date
+
+    Schedule:
+      type: object
+      required: [kind, serviceNumber, stops, fetchedAt]
+      properties:
+        kind:
+          $ref: '#/components/schemas/Kind'
+        serviceNumber:
+          $ref: '#/components/schemas/ServiceNumber'
+        serviceName:
+          type: string
+        runsOn:
+          type: array
+          description: Days the service leaves its origin
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: string
+            enum: [MON, TUE, WED, THU, FRI, SAT, SUN]
+        stops:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/StopTime'
+        validFrom:
+          type: string
+          format: date
+          nullable: true
+        fetchedAt:
+          type: string
+          format: date-time
+
+    ScheduleLookupRequest:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, serviceNumber]
+            properties:
+              kind:
+                $ref: '#/components/schemas/Kind'
+              serviceNumber:
+                $ref: '#/components/schemas/ServiceNumber'
+              etag:
+                type: string
+                maxLength: 128
+
+    ScheduleLookupResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [kind, serviceNumber, result]
+            properties:
+              kind:
+                $ref: '#/components/schemas/Kind'
+              serviceNumber:
+                $ref: '#/components/schemas/ServiceNumber'
+              result:
+                type: string
+                enum: [changed, not_modified, not_found, unavailable, unsupported]
+              etag:
+                type: string
+              schedule:
+                type: object
+                allOf:
+                  - $ref: '#/components/schemas/Schedule'
+                nullable: true
+                description: Present only when `result` is `changed`
+
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
