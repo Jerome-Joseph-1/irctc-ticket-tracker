@@ -207,7 +207,7 @@ function FilterSheet({ kind, filters, trains, today, onApply, onClose }: {
     <Drawer.Root open onOpenChange={(open) => !open && onClose()}>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-40 bg-black/30" />
-        <Drawer.Content className="fixed inset-x-0 bottom-0 z-40 flex max-h-[90dvh] flex-col gap-4 rounded-t-2xl bg-grouped px-5 pt-2 pb-[max(env(safe-area-inset-bottom),34px)] outline-none">
+        <Drawer.Content className="app-column fixed inset-x-0 bottom-0 z-40 flex max-h-[90dvh] flex-col gap-4 rounded-t-2xl bg-grouped px-5 pt-2 pb-[max(env(safe-area-inset-bottom),34px)] outline-none">
           <Drawer.Handle />
           <Drawer.Title className="text-[22px] font-bold">{kind === "train" ? "Trains" : "Date"}</Drawer.Title>
           {kind === "train" ? (

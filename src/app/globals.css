@@ -16,8 +16,49 @@
   --color-attention-soft: #ffebd1;
   --color-attention-text: #8a4b00;
   --color-today: #e0303a;
+  --color-danger: #d70015;
 }
 
 body {
   color: var(--color-label);
+}
+
+/* Phone-width column: the whole app, and every sheet, so wide screens get a centred phone layout. */
+@utility app-column {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 480px;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  select,
+  label:has(input[type="checkbox"]) {
+    cursor: pointer;
+  }
+
+  button,
+  a {
+    transition-property: filter, opacity, background-color, color, translate, box-shadow;
+    transition-duration: 120ms;
+  }
+
+  /* Mouse only: touch screens never see hover, so taps don't leave buttons stuck dimmed. */
+  @media (hover: hover) {
+    :is(button, a):not(:disabled):hover {
+      filter: brightness(0.95);
+    }
+
+    /* Text-only actions (Cancel, Edit, Show more, Remove...) fade instead. */
+    :is(button, a):is(.text-link, .text-today, .text-danger):not([class*="bg-"]):not(:disabled):hover {
+      filter: none;
+      opacity: 0.65;
+    }
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+  }
 }

@@ -33,7 +33,7 @@ export function DatePicker({ value, onDone, onClose }: { value: string | null; o
     <Drawer.NestedRoot open onOpenChange={(open) => !open && onClose()}>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-50 bg-black/20" />
-        <Drawer.Content className="fixed inset-x-0 top-[max(env(safe-area-inset-top),14px)] bottom-0 z-50 flex flex-col rounded-t-[14px] bg-grouped outline-none">
+        <Drawer.Content className="app-column fixed inset-x-0 top-[max(env(safe-area-inset-top),14px)] bottom-0 z-50 flex flex-col rounded-t-[14px] bg-grouped outline-none">
           <Drawer.Handle className="mt-1.5" />
           <Drawer.Title asChild>
             <div>

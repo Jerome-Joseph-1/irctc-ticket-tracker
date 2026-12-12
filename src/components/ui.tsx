@@ -144,7 +144,7 @@ export function TabBar({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) 
           key={t.id}
           onClick={() => onTab(t.id)}
           aria-current={tab === t.id ? "page" : undefined}
-          className={`flex flex-col items-center gap-0.5 pt-2 text-[10px] font-semibold ${tab === t.id ? "text-link" : "text-secondary"}`}
+          className={`flex flex-col items-center gap-0.5 pt-2 text-[10px] font-semibold ${tab === t.id ? "text-link" : "text-secondary hover:text-link"}`}
         >
           <Icon d={t.icon} size={26} />
           {t.label}
@@ -176,7 +176,7 @@ export function Confirm({ text, title, action, onKeep, onConfirm }: { text: stri
         <button onClick={onKeep} className="h-12 rounded-xl bg-grouped text-[17px] font-semibold">
           Keep
         </button>
-        <ActionButton onClick={onConfirm} className="flex h-12 items-center justify-center rounded-xl bg-[#d70015] text-[17px] font-semibold text-white">
+        <ActionButton onClick={onConfirm} className="flex h-12 items-center justify-center rounded-xl bg-danger text-[17px] font-semibold text-white">
           {action}
         </ActionButton>
       </div>

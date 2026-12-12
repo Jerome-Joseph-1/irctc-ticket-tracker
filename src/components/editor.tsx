@@ -111,7 +111,7 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
     <Drawer.Root open onOpenChange={(open) => !open && onClose()}>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-40 bg-[#c7c7cc]/80" />
-        <Drawer.Content className="fixed inset-x-0 top-[max(env(safe-area-inset-top),14px)] bottom-0 z-40 flex flex-col rounded-t-[14px] bg-grouped outline-none">
+        <Drawer.Content className="app-column fixed inset-x-0 top-[max(env(safe-area-inset-top),14px)] bottom-0 z-40 flex flex-col rounded-t-[14px] bg-grouped outline-none">
           <Drawer.Handle className="mt-1.5" />
           <Drawer.Title asChild>
             <div>
@@ -265,7 +265,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved }: { draft: Draft; e
                 <Card className="flex flex-col gap-3 p-4">
                   <div className="-my-2.5 -mr-1 flex items-center justify-between">
                     <span className="text-[17px] font-semibold">Passenger {i + 1}</span>
-                    <button onClick={() => setRows(rows.filter((r) => r.key !== row.key))} className="h-11 px-1 text-[17px] text-[#d70015]">
+                    <button onClick={() => setRows(rows.filter((r) => r.key !== row.key))} className="h-11 px-1 text-[17px] text-danger">
                       Remove
                     </button>
                   </div>
@@ -320,7 +320,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved }: { draft: Draft; e
                     {hasPdf ? "Replace" : "Add PDF"}
                   </button>
                   {initial.document && !file && (
-                    <button onClick={() => setAsk("remove-pdf")} className="h-12 rounded-xl bg-grouped text-[17px] font-semibold text-[#d70015]">
+                    <button onClick={() => setAsk("remove-pdf")} className="h-12 rounded-xl bg-grouped text-[17px] font-semibold text-danger">
                       Remove PDF
                     </button>
                   )}
@@ -342,7 +342,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved }: { draft: Draft; e
                 />
               </Card>
             ) : (
-              <button onClick={() => setAsk("delete")} className="h-[52px] rounded-[14px] bg-white text-[17px] text-[#d70015]">
+              <button onClick={() => setAsk("delete")} className="h-[52px] rounded-[14px] bg-white text-[17px] text-danger">
                 Delete ticket
               </button>
             )}

@@ -132,7 +132,7 @@ export function Settings({ user, onSignedOut }: { user: User; onSignedOut: () =>
                   await signOut();
                   onSignedOut();
                 }}
-                className={`${row} w-full text-left text-[17px] text-[#d70015]`}
+                className={`${row} w-full text-left text-[17px] text-danger`}
               >
                 Sign out
               </ActionButton>

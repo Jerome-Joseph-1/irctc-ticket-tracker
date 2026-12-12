@@ -55,7 +55,7 @@ export function SignInForm({ google, devLogin, error: initialError }: { google: 
       </div>
 
       {error && (
-        <p role="alert" className="rounded-2xl bg-white px-4 py-3.5 text-[15px] leading-snug font-semibold text-[#d70015]">
+        <p role="alert" className="rounded-2xl bg-white px-4 py-3.5 text-[15px] leading-snug font-semibold text-danger">
           {error}
         </p>
       )}

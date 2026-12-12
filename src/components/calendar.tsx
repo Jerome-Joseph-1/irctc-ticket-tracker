@@ -152,11 +152,11 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
                       data-day={day}
                       onClick={() => pick(day)}
                       aria-label={`${format(parseISO(day), "EEEE d MMMM yyyy")}${items.length ? `, ${items.length} ticket${items.length > 1 ? "s" : ""}` : ""}${isToday ? ", today" : ""}`}
-                      className="flex h-[50px] min-w-0 flex-col items-center gap-[3px] pt-1"
+                      className="group flex h-[50px] min-w-0 flex-col items-center gap-[3px] pt-1 hover:filter-none!"
                     >
                       <span
                         className={`flex size-8 items-center justify-center rounded-full text-lg transition-colors ${
-                          isSelected ? `font-bold text-white ${isToday ? "bg-today" : "bg-label"}` : isToday ? "font-bold text-today" : day < today ? "text-[#8e8e93]" : ""
+                          isSelected ? `font-bold text-white ${isToday ? "bg-today" : "bg-label"}` : `group-hover:bg-separator ${isToday ? "font-bold text-today" : day < today ? "text-[#8e8e93]" : ""}`
                         }`}
                       >
                         {i + 1}

@@ -39,6 +39,14 @@ export function App() {
     );
   }, [router, attempt]);
 
+  // Escape goes back from a ticket, unless a sheet is open: the sheet handles Escape first.
+  useEffect(() => {
+    if (!ticket || sheet) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setTicket(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ticket, sheet]);
+
   const userId = user?.id;
   useEffect(() => (userId ? startSyncTriggers() : undefined), [userId]);
 
