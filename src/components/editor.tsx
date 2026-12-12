@@ -219,7 +219,7 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
                   )}
                 </div>
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm leading-snug text-secondary">We read the train, date and passengers from the PDF. Only you can open it.</span>
+                  <span className="text-sm leading-snug text-secondary lg:leading-[1.4]!">We read the train, date and passengers from the PDF. Only you can open it.</span>
                   {!reading && (
                     <button onClick={withoutPdf} className="shrink-0 text-[15px] font-semibold text-link">
                       Add without a PDF

@@ -56,8 +56,8 @@ export function SignInForm({ google, devLogin, error: initialError }: { google: 
           </div>
         </div>
         <div className="flex flex-col gap-3 lg:max-w-[520px] lg:gap-3.5">
-          <h1 className="text-4xl leading-tight font-extrabold tracking-tight lg:text-[52px] lg:leading-[1.05]">Your train tickets, always with you</h1>
-          <p className="text-xl font-bold lg:text-2xl">Even without internet.</p>
+          <h1 className="text-4xl leading-tight font-extrabold tracking-tight lg:text-[52px] lg:leading-[1.05]!">Your train tickets, always with you</h1>
+          <p className="text-xl font-bold lg:text-2xl lg:leading-[1.35]!">Even without internet.</p>
         </div>
       </section>
 
@@ -68,7 +68,7 @@ export function SignInForm({ google, devLogin, error: initialError }: { google: 
           </span>
           <div className="hidden flex-col gap-2 lg:flex">
             <h2 className="text-[30px] font-extrabold tracking-tight">Sign in</h2>
-            <p className="leading-normal text-secondary">Add your IRCTC e-tickets once. They show on your calendar and open on every device, online or not.</p>
+            <p className="leading-normal text-secondary lg:text-base lg:leading-[1.45]!">Add your IRCTC e-tickets once. They show on your calendar and open on every device, online or not.</p>
           </div>
 
           {error && (
@@ -86,7 +86,7 @@ export function SignInForm({ google, devLogin, error: initialError }: { google: 
               Continue with Google
             </BigButton>
           )}
-          <span className="hidden text-[13px] leading-normal text-secondary lg:block">Only you can open the PDFs you add.</span>
+          <span className="hidden text-[13px] leading-[1.45]! text-secondary lg:block">Only you can open the PDFs you add.</span>
 
           {devLogin && <DevForm onSubmit={signInDev} />}
         </div>

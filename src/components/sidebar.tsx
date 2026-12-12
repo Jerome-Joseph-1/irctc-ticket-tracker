@@ -25,7 +25,8 @@ function NextTripCard({ onOpen }: { onOpen: (id: string) => void }) {
   );
   if (!b?.travelDate) return null;
   const people = b.travellers ?? [];
-  const seat = seatLabel(people[0]?.currentStatus ?? people[0]?.bookingStatus);
+  const status = seatLabel(people[0]?.currentStatus ?? people[0]?.bookingStatus);
+  const seat = status.split(" · ")[1] ?? status;
   return (
     <button
       onClick={() => onOpen(b.id)}

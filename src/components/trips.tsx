@@ -43,7 +43,9 @@ function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () 
   return (
     <button onClick={onClick} className={chip(on)}>
       {label}
-      <Icon d="M6 9l6 6 6-6" size={12} width={3} />
+      <span className="lg:hidden">
+        <Icon d="M6 9l6 6 6-6" size={12} width={3} />
+      </span>
     </button>
   );
 }
@@ -117,27 +119,27 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
   );
   const search = (
     <label className="flex h-11 items-center gap-2 rounded-xl bg-[#e3e3e8] px-3 text-secondary lg:h-10 lg:rounded-[10px]">
-      <Icon d={paths.search} size={18} width={2.4} />
+      <Icon d={paths.search} size={desktop ? 16 : 18} width={2.4} />
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
         aria-label="Search by train, station or PNR"
-        placeholder="Train, station or PNR"
+        placeholder={desktop ? "Search trains, stations, PNR" : "Train, station or PNR"}
         className="h-10 min-w-0 flex-1 bg-transparent text-[17px] text-label outline-none lg:text-[15px]"
       />
     </label>
   );
   const chips = (
     <>
-      <Chip on={filters.past} label={filters.past ? "Including past" : "Upcoming"} onClick={() => setFilters({ ...filters, past: !filters.past })} />
+      <Chip on={desktop || filters.past} label={filters.past ? "Including past" : "Upcoming"} onClick={() => setFilters({ ...filters, past: !filters.past })} />
       <Chip
         on={filters.trains.length > 0}
-        label={filters.trains.length === 1 ? `Train ${filters.trains[0]}` : filters.trains.length ? `${filters.trains.length} trains` : "Train"}
+        label={filters.trains.length === 1 ? `Train ${filters.trains[0]}` : filters.trains.length ? `${filters.trains.length} trains` : desktop ? "Any train" : "Train"}
         onClick={() => setSheet("train")}
       />
       <Chip
         on={filters.date !== null}
-        label={filters.date ? `${DATE_WORDS[filters.date.mode]} ${format(parseISO(filters.date.date), "d MMM")}` : "Date"}
+        label={filters.date ? `${DATE_WORDS[filters.date.mode]} ${format(parseISO(filters.date.date), "d MMM")}` : desktop ? "Any date" : "Date"}
         onClick={() => setSheet("date")}
       />
       {anyFilter && (
@@ -180,7 +182,7 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className={`truncate text-base font-semibold ${past ? "text-secondary" : ""}`}>{routeLabel(b)}</span>
                         <span className={`text-sm tabular-nums ${waiting ? "text-attention-text" : "text-secondary"}`}>
-                          {[waiting && "Waiting", b.serviceNumber, b.departureTime].filter(Boolean).join(" · ") || "No details yet"}
+                          {[waiting && "Waitlist", b.serviceNumber, b.departureTime].filter(Boolean).join(" · ") || "No details yet"}
                         </span>
                       </span>
                     </button>

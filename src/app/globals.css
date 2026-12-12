@@ -31,6 +31,13 @@ body {
   color: var(--color-label);
 }
 
+/* The desktop design sets text at the normal line height. Unlayered, so it beats Tailwind's sizes: use `leading-*!` to override. */
+@media (min-width: 1024px) {
+  body * {
+    line-height: normal;
+  }
+}
+
 /* Phone-width column for every sheet, and for the whole app below 1024 px: tablets get a centred phone layout. */
 @utility app-column {
   margin-inline: auto;

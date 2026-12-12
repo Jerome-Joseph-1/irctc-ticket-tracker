@@ -134,7 +134,7 @@ function Reminders({ desktop }: { desktop: boolean }) {
             {leads}
           </div>
         )}
-        <span className="text-[13px] leading-snug text-secondary">{note}</span>
+        <span className="text-[13px] leading-snug text-secondary lg:leading-[1.4]!">{note}</span>
       </Panel>
     );
 
@@ -264,7 +264,7 @@ export function Settings({ user, onSignedOut }: { user: User; onSignedOut: () =>
                 <ActionButton onClick={updateSchedules} className={panelButton}>
                   Update timetables
                 </ActionButton>
-                <span className="text-[13px] leading-snug text-secondary">Use these if a ticket or timetable looks wrong or won&apos;t open.</span>
+                <span className="text-[13px] leading-snug text-secondary lg:leading-[1.4]!">Use these if a ticket or timetable looks wrong or won&apos;t open.</span>
               </Panel>
             </div>
           </div>

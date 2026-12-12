@@ -22,7 +22,7 @@ export type ViewProps = {
 
 const ISO = "yyyy-MM-dd";
 const HOUR = 48;
-const hours = (time: string | null | undefined) => (time ? Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60 : null);
+export const hours = (time: string | null | undefined) => (time ? Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60 : null);
 const sameYear = (date: Date, today: string) => date.getFullYear() === Number(today.slice(0, 4));
 
 /** Every day from the first shown month to the end of the last. */
@@ -122,7 +122,7 @@ export function WeekView({ byDay, months, today, todaySignal, onAway, onOpen }: 
 }
 
 /** Side-by-side lanes for tickets whose times overlap. */
-function lanes(items: LocalBooking[]) {
+export function lanes(items: LocalBooking[]) {
   const timed = items
     .map((b) => {
       const depart = hours(b.departureTime);
@@ -152,7 +152,7 @@ function lanes(items: LocalBooking[]) {
 }
 
 /** Day and 3 Days: columns that page sideways over a 24-hour timeline. */
-export function DaysView({ columns, byDay, months, today, todaySignal, onAway, onOpen }: ViewProps & { columns: 1 | 3 | 7 }) {
+export function DaysView({ columns, byDay, months, today, todaySignal, onAway, onOpen }: ViewProps & { columns: 1 | 3 }) {
   const days = useMemo(() => allDays(months), [months]);
   const head = useRef<HTMLDivElement>(null);
   const across = useRef<HTMLDivElement>(null);

@@ -1,21 +1,26 @@
 "use client";
 
+import { TZDate } from "@date-fns/tz";
 import { addDays, addMonths, format, parseISO, startOfMonth, startOfWeek } from "date-fns";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { LocalBooking } from "@/lib/client/db";
 import { duration, isConfirmed, personName, placeName, pnrLabel, routeLabel, seatLabel } from "@/lib/client/format";
+import { useHasFile, useNow } from "@/lib/client/hooks";
 import { openPdf } from "@/lib/client/platform";
 import { plusDays } from "@/lib/dates";
 import { VIEWS, type View, tone, useCalendarDays } from "./calendar";
-import { DaysView, YearView } from "./calendar-views";
+import { hours, lanes, YearView } from "./calendar-views";
 import { Icon, paths } from "./ui";
 
 const ISO = "yyyy-MM-dd";
 
-/** "CNF", "RAC", "WL": the first status that is not confirmed, else CNF. */
-const statusOf = (b: LocalBooking) =>
-  isConfirmed(b) ? "CNF" : ((b.travellers ?? []).find((t) => t.currentStatus?.status && t.currentStatus.status !== "CNF")?.currentStatus?.status ?? "");
+/** "CNF", "RAC", "Waitlist": the first status that is not confirmed, else CNF. */
+function statusOf(b: LocalBooking) {
+  if (isConfirmed(b)) return "CNF";
+  const status = (b.travellers ?? []).find((t) => t.currentStatus?.status && t.currentStatus.status !== "CNF")?.currentStatus?.status ?? "";
+  return status === "WL" ? "Waitlist" : status;
+}
 
 const seatOf = (t: NonNullable<LocalBooking["travellers"]>[number]) => seatLabel(t.currentStatus ?? t.bookingStatus).replace("CNF · ", "");
 const arrivalDay = (b: LocalBooking) => (b.travelDate && b.arrivalDayOffset ? format(parseISO(plusDays(b.travelDate, b.arrivalDayOffset)), " EEE") : "");
@@ -128,6 +133,7 @@ function DayPanel({ day, items, upcoming, today, onOpen, onAdd }: {
   const [expanded, setExpanded] = useState(0);
   const label = items.length > 1 ? `${items.length} trips` : day === today ? "Today" : day === plusDays(today, 1) ? "Tomorrow" : day === plusDays(today, -1) ? "Yesterday" : format(parseISO(day), "yyyy");
   const only = items.length === 1 ? items[0] : null;
+  const offline = useHasFile(only?.document?.sha256);
   return (
     <section aria-label={format(parseISO(day), "EEEE d MMMM")} className="flex w-[340px] shrink-0 flex-col gap-3.5 overflow-y-auto pb-1">
       <div className="flex flex-col gap-0.5">
@@ -141,7 +147,12 @@ function DayPanel({ day, items, upcoming, today, onOpen, onAdd }: {
           <ShortCard key={b.id} b={b} today={today} onExpand={() => setExpanded(i)} onOpen={onOpen} />
         ),
       )}
-      {only?.reference && <span className="px-1 text-[13px] text-secondary">PNR {pnrLabel(only.reference)}</span>}
+      {only?.reference && (
+        <span className="px-1 text-[13px] text-secondary">
+          PNR {pnrLabel(only.reference)}
+          {offline && " · Works offline"}
+        </span>
+      )}
       {!items.length && (
         <div className="flex flex-col gap-3 rounded-2xl border border-separator bg-white p-[18px]">
           <span className="text-[15px] text-secondary">No tickets this day</span>
@@ -164,7 +175,7 @@ function DayPanel({ day, items, upcoming, today, onOpen, onAdd }: {
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate text-[15px] font-semibold">{routeLabel(b)}</span>
                 <span className={`text-[13px] ${isConfirmed(b) ? "text-secondary" : "text-attention-text"}`}>
-                  {[!isConfirmed(b) && "Waiting", b.serviceNumber, b.departureTime].filter(Boolean).join(" · ")}
+                  {[!isConfirmed(b) && "Waitlist", b.serviceNumber, b.departureTime].filter(Boolean).join(" · ")}
                 </span>
               </span>
             </button>
@@ -176,6 +187,108 @@ function DayPanel({ day, items, upcoming, today, onOpen, onAdd }: {
 }
 
 const navButton = "flex size-9 items-center justify-center rounded-full bg-white";
+const HOUR = 40;
+const columnsOf = { Day: 1, "3 Days": 3, Week: 7 } as const;
+
+/** "13 – 19 December 2026", "29 Nov – 5 Dec 2026", or one day as "13 December 2026". */
+function rangeTitle(days: string[]) {
+  const first = parseISO(days[0]);
+  const last = parseISO(days.at(-1)!);
+  if (days.length === 1) return format(first, "d MMMM yyyy");
+  if (first.getFullYear() !== last.getFullYear()) return `${format(first, "d MMM yyyy")} – ${format(last, "d MMM yyyy")}`;
+  if (first.getMonth() !== last.getMonth()) return `${format(first, "d MMM")} – ${format(last, "d MMM yyyy")}`;
+  return `${format(first, "d")} – ${format(last, "d MMMM yyyy")}`;
+}
+
+/** Day, 3 Days and Week: fixed columns of days over the hours, from 06:00 or the earliest trip. */
+function TimeGrid({ days, byDay, arrivals, today, onOpen }: {
+  days: string[];
+  byDay: Map<string, LocalBooking[]>;
+  arrivals: Map<string, LocalBooking[]>;
+  today: string;
+  onOpen: (id: string) => void;
+}) {
+  const now = useNow();
+  const times = days.flatMap((day) => [...(byDay.get(day) ?? []).map((b) => hours(b.departureTime) ?? 0), ...(arrivals.get(day) ?? []).map((b) => hours(b.arrivalTime)! - 2)]);
+  const start = Math.max(0, Math.min(6, ...times.map(Math.floor)));
+  const top = (h: number) => (h - start) * HOUR;
+  const nowIst = new TZDate(now, "Asia/Kolkata");
+  const nowHour = nowIst.getHours() + nowIst.getMinutes() / 60;
+  const grid = { gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))` };
+
+  const block = (b: LocalBooking, key: string, from: number, to: number, when: string, sub: string, left = 0, width = 100) => {
+    const t = tone(b, today);
+    return (
+      <button
+        key={key}
+        onClick={() => onOpen(b.id)}
+        style={{
+          top: top(from),
+          height: Math.max(62, top(to) - top(from) - 2),
+          left: `calc(${left}% + 4px)`,
+          width: `calc(${width}% - 8px)`,
+          background: t.bg,
+          color: t.fg,
+          boxShadow: `inset 3px 0 0 ${t.dot}`,
+        }}
+        className="absolute flex flex-col gap-0.5 overflow-hidden rounded-lg py-1.5 pr-2 pl-[11px] text-left"
+      >
+        <span className="text-xs font-extrabold tabular-nums">{when}</span>
+        <span className="text-[13px] font-bold text-label">{routeLabel(b)}</span>
+        <span className="text-xs">{sub}</span>
+      </button>
+    );
+  };
+
+  return (
+    <div className="mx-7 mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-separator bg-white">
+      <div style={grid} className="grid border-b border-separator">
+        <span />
+        {days.map((day) => {
+          const isToday = day === today;
+          return (
+            <div key={day} className={`flex items-baseline gap-1.5 border-l border-separator p-2.5 ${isToday ? "text-today" : ""}`}>
+              <span className={`text-xs font-bold uppercase ${isToday ? "" : "text-secondary"}`}>{format(parseISO(day), "EEE")}</span>
+              <span className="text-xl font-extrabold">{format(parseISO(day), "d")}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto pt-2.5">
+        <div style={grid} className="grid">
+          <div>
+            {Array.from({ length: 24 - start }, (_, i) => (
+              <div key={i} style={{ height: HOUR }} className="relative">
+                <span className="absolute -top-2 right-2 text-[11px] text-secondary tabular-nums">{String(start + i).padStart(2, "0")}:00</span>
+              </div>
+            ))}
+          </div>
+          {days.map((day) => (
+            <div key={day} className="relative border-l border-separator">
+              {Array.from({ length: 24 - start }, (_, i) => (
+                <div key={i} style={{ height: HOUR }} className="border-t border-[#f0f0f3]" />
+              ))}
+              {lanes(byDay.get(day) ?? []).map(({ b, start: from, end, left, width }) =>
+                block(
+                  b,
+                  b.id,
+                  Math.max(from, start),
+                  end,
+                  b.departureTime && b.arrivalTime ? `${b.departureTime} – ${b.arrivalTime}` : (b.departureTime ?? "No time"),
+                  [b.serviceNumber, isConfirmed(b) || b.travelDate! < today ? b.travelClass : statusOf(b)].filter(Boolean).join(" · "),
+                  left,
+                  width,
+                ),
+              )}
+              {(arrivals.get(day) ?? []).map((b) => block(b, `${b.id}-arrives`, start, hours(b.arrivalTime)!, `until ${b.arrivalTime}`, `Arrives ${placeName(b.destination)}`))}
+              {day === today && nowHour >= start && <span style={{ top: top(nowHour) }} className="absolute inset-x-0 h-0.5 bg-today" />}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** The calendar on wide screens: a month grid with trips in the days and the picked day beside it. */
 export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAdd: (date?: string) => void }) {
@@ -184,6 +297,7 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
   const [month, setMonth] = useState(() => startOfMonth(parseISO(today)));
   const [selected, setSelected] = useState(today);
   const [todaySignal, setTodaySignal] = useState(0);
+  const [from, setFrom] = useState(today);
 
   /** Trips that arrive on a later day show there too. */
   const arrivals = useMemo(() => {
@@ -199,23 +313,29 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
   const first = startOfWeek(month);
   const days = Array.from({ length: 42 }, (_, i) => format(addDays(first, i), ISO));
   const items = byDay.get(selected) ?? [];
-  const upcoming = (bookings ?? []).filter((b) => b.travelDate && b.travelDate > selected && b.travelDate >= today).slice(0, 3);
+  const upcoming = (bookings ?? []).filter((b) => b.travelDate && b.travelDate > selected && b.travelDate >= today).slice(0, 2);
+  const columns = view === "Day" || view === "3 Days" || view === "Week" ? columnsOf[view] : 0;
+  /** The time views show the week of `from`, or `from` and the days after it. */
+  const firstShown = columns === 7 ? startOfWeek(parseISO(from)) : parseISO(from);
+  const shown = Array.from({ length: columns }, (_, i) => format(addDays(firstShown, i), ISO));
+  const step = (by: number) => (columns ? setFrom(plusDays(from, by * columns)) : setMonth(addMonths(month, by)));
   const goToday = () => {
     setMonth(startOfMonth(parseISO(today)));
     setSelected(today);
+    setFrom(today);
     setTodaySignal(todaySignal + 1);
   };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center gap-3 px-7 pt-5 pb-4">
-        <h1 className="text-[28px] font-extrabold tracking-tight">{format(view === "Month" ? month : parseISO(today), "MMMM yyyy")}</h1>
-        {view === "Month" && (
+        <h1 className="text-[28px] font-extrabold tracking-[-0.02em]">{columns ? rangeTitle(shown) : format(view === "Month" ? month : parseISO(today), "MMMM yyyy")}</h1>
+        {view !== "Year" && (
           <div className="ml-2 flex gap-1">
-            <button onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month" className={navButton}>
+            <button onClick={() => step(-1)} aria-label="Previous" className={navButton}>
               <Icon d={paths.back} size={18} width={2.4} />
             </button>
-            <button onClick={() => setMonth(addMonths(month, 1))} aria-label="Next month" className={navButton}>
+            <button onClick={() => step(1)} aria-label="Next" className={navButton}>
               <Icon d={paths.chevron} size={18} width={2.4} />
             </button>
           </div>
@@ -228,7 +348,10 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
           {VIEWS.map((v) => (
             <button
               key={v}
-              onClick={() => setView(v)}
+              onClick={() => {
+                setView(v);
+                setFrom(selected);
+              }}
               aria-pressed={v === view}
               className={`h-8 rounded-lg px-3.5 text-sm ${v === view ? "bg-white font-bold shadow-[0_1px_3px_rgba(0,0,0,0.12)]" : "font-medium"}`}
             >
@@ -282,7 +405,7 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                             e.stopPropagation();
                             onOpen(b.id);
                           }}
-                          style={{ background: arriving ? "#f1faf4" : t.bg, color: t.fg }}
+                          style={{ background: arriving ? (isConfirmed(b) ? "#f1faf4" : "#fff6ea") : t.bg, color: t.fg }}
                           className="truncate rounded-md px-2 py-1 text-left text-xs font-semibold"
                         >
                           <span className="font-extrabold tabular-nums">{arriving ? b.arrivalTime : b.departureTime}</span>{" "}
@@ -303,20 +426,7 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
           <DayPanel key={selected} day={selected} items={items} upcoming={upcoming} today={today} onOpen={onOpen} onAdd={onAdd} />
         </div>
       )}
-      {(view === "Day" || view === "3 Days" || view === "Week") && (
-        <div className="mx-7 mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-separator bg-white">
-          <DaysView
-            key={view}
-            columns={view === "Day" ? 1 : view === "3 Days" ? 3 : 7}
-            byDay={byDay}
-            months={months}
-            today={today}
-            todaySignal={todaySignal}
-            onAway={() => {}}
-            onOpen={onOpen}
-          />
-        </div>
-      )}
+      {!!columns && <TimeGrid days={shown} byDay={byDay} arrivals={arrivals} today={today} onOpen={onOpen} />}
       {view === "Year" && (
           <YearView
             byDay={byDay}

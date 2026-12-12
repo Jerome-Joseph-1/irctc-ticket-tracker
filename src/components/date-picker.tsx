@@ -178,7 +178,7 @@ export function DatePopover({ value, pdfDate, onDone, children }: { value: strin
           align="start"
           sideOffset={8}
           aria-label="Travel date"
-          className="z-50 flex w-80 flex-col gap-2.5 rounded-2xl border border-separator bg-white p-4 shadow-[0_16px_40px_rgba(0,0,0,0.18)] outline-none"
+          className="z-50 flex w-[354px] flex-col gap-2.5 rounded-2xl border border-separator bg-white p-4 shadow-[0_16px_40px_rgba(0,0,0,0.18)] outline-none"
         >
           <div className="flex items-center gap-1">
             <span className="flex-1 text-[17px] font-bold">{format(shown, "MMMM yyyy")}</span>

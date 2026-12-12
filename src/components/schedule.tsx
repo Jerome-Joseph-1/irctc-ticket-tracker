@@ -13,16 +13,64 @@ import { Card } from "./ui";
 const stopOf = (stops: Timetable["stops"], code: string | undefined, from = 0) =>
   code ? stops.findIndex((s, i) => i >= from && s.place.code === code) : -1;
 
-/** The service's stops from the timetable, the traveller's part first. The ticket's own times stay above. */
-export function Schedule({ booking }: { booking: LocalBooking }) {
-  const schedule = useSchedule(booking.kind, booking.serviceNumber);
-  const [all, setAll] = useState(false);
-  if (!schedule) return null;
-
+/** The timetable, and where the traveller boards and leaves in it. `mine` is false when either stop is not found. */
+export function useStops(booking: LocalBooking | undefined) {
+  const schedule = useSchedule(booking?.kind ?? "", booking?.serviceNumber);
+  if (!schedule || !booking) return null;
   const stops = schedule.stops;
   const board = stopOf(stops, (booking.boardingAt ?? booking.origin)?.code);
   const leave = stopOf(stops, booking.destination?.code, Math.max(board, 0));
-  const mine = board >= 0 && leave > board;
+  return { schedule, stops, board, leave, mine: board >= 0 && leave > board };
+}
+
+/** Desktop: the traveller's stops in one card, with arrival and departure times. */
+export function ScheduleCard({ booking }: { booking: LocalBooking }) {
+  const found = useStops(booking);
+  const [all, setAll] = useState(false);
+  if (!found) return null;
+  const { stops, board, leave, mine } = found;
+  const shown = mine && !all ? stops.slice(board, leave + 1) : stops;
+  const nextDay = mine ? shown.find((stop) => stop.dayOffset > stops[board].dayOffset) : undefined;
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl border border-separator bg-white px-5 py-[18px]">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-lg font-bold">Schedule</h2>
+        <span className="text-[13px] text-secondary">Arr · Dep</span>
+      </div>
+      <div className="flex flex-col">
+        {shown.map((stop, i) => {
+          const index = stops.indexOf(stop);
+          const yours = mine && (index === board || index === leave);
+          return (
+            <div key={stop.seq} className="relative grid grid-cols-[22px_1fr_56px_56px] items-center gap-2 py-[7px]">
+              {i < shown.length - 1 && <span className="absolute top-5 -bottom-3.5 left-1.5 w-0.5 bg-[#bfe6cc]" />}
+              <span className={`relative size-3.5 rounded-full border-2 ${yours ? "border-brand bg-brand" : "border-[#c7c7cc] bg-white"}`} />
+              <span className={`truncate text-[15px] ${yours ? "font-bold" : ""}`}>{placeName(stop.place)}</span>
+              <span className="text-right text-sm text-secondary tabular-nums">{index === board ? "—" : (stop.arrival ?? "—")}</span>
+              <span className={`text-right text-sm tabular-nums ${yours ? "font-bold" : ""}`}>{index === leave ? "—" : (stop.departure ?? "—")}</span>
+            </div>
+          );
+        })}
+      </div>
+      <span className="text-[13px] text-secondary">
+        {mine && !all && `Showing your 2 stops and ${leave - board - 1} between.${nextDay ? ` Day ${nextDay.dayOffset - stops[board].dayOffset + 1} starts at ${placeName(nextDay.place)}.` : ""} `}
+        {mine && (
+          <button onClick={() => setAll(!all)} className="font-semibold text-link">
+            {all ? "Your stops" : `All ${stops.length} stops`}
+          </button>
+        )}
+      </span>
+    </section>
+  );
+}
+
+/** The service's stops from the timetable, the traveller's part first. The ticket's own times stay above. */
+export function Schedule({ booking }: { booking: LocalBooking }) {
+  const found = useStops(booking);
+  const [all, setAll] = useState(false);
+  if (!found) return null;
+
+  const { schedule, stops, board, leave, mine } = found;
   const shown = mine && !all ? stops.slice(board, leave + 1) : stops;
   // The service's start date, so each stop can show its weekday when it falls on another day.
   const start = mine && booking.travelDate ? plusDays(booking.travelDate, -stops[board].dayOffset) : null;

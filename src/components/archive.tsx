@@ -30,12 +30,12 @@ export function Archive({ onOpen }: { onOpen: (id: string) => void }) {
   const desktop = useDesktop();
   const searchBox = (
     <label className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-[#e3e3e8] px-3 text-secondary lg:h-10 lg:w-[340px] lg:rounded-[10px]">
-      <Icon d={paths.search} size={18} width={2.4} />
+      <Icon d={paths.search} size={desktop ? 16 : 18} width={2.4} />
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
         aria-label="Search past trips"
-        placeholder="Search"
+        placeholder={desktop ? "Search trains, stations, PNR" : "Search"}
         className="h-10 min-w-0 flex-1 bg-transparent text-[17px] text-label outline-none lg:text-[15px]"
       />
     </label>
