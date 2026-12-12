@@ -139,11 +139,8 @@ export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
               const past = Boolean(b.travelDate && b.travelDate < today);
               const isToday = b.travelDate === today;
               return (
-                <motion.button
+                <button
                   key={b.id}
-                  layout
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
                   onClick={() => onOpen(b.id)}
                   className="flex items-center gap-3.5 rounded-[14px] bg-white px-4 py-3 text-left"
                 >
@@ -156,7 +153,7 @@ export function Trips({ onOpen }: { onOpen: (id: string) => void }) {
                     <span className="text-[15px] text-secondary tabular-nums">{[b.serviceNumber, b.departureTime].filter(Boolean).join(" · ") || "No details yet"}</span>
                   </span>
                   <span role="img" aria-label={past ? "Past trip" : isConfirmed(b) ? "Confirmed" : "Waiting"} className="size-2.5 shrink-0 rounded-full" style={{ background: tone(b, today).dot }} />
-                </motion.button>
+                </button>
               );
             })}
           </section>

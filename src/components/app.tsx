@@ -49,6 +49,10 @@ export function App() {
 
   const userId = user?.id;
   useEffect(() => (userId ? startSyncTriggers() : undefined), [userId]);
+  // Ask the browser not to clear stored tickets and PDFs when the phone runs low on space.
+  useEffect(() => {
+    if (userId) navigator.storage?.persist?.();
+  }, [userId]);
 
   if (!user && unreachable)
     return (

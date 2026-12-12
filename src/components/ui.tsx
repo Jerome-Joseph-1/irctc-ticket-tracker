@@ -71,7 +71,10 @@ export const paths = {
   check: "M5 12l5 5L20 7",
   pdf: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5",
   upload: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 17v-6M9 14l3-3 3 3",
-  train: "M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 11h14M9 21l-2-4M15 21l2-4",
+  train: "M8 3h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM5 11h14M9 21l-2-4M15 21l2-4",
+  /** The train with headlights: the app icon, on the sign-in page and splash. */
+  trainFront:
+    "M8 3h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM5 11h14M9 21l-2-4M15 21l2-4M9 13.2a.8.8 0 1 1 0 1.6a.8.8 0 1 1 0-1.6zM15 13.2a.8.8 0 1 1 0 1.6a.8.8 0 1 1 0-1.6z",
   calendar: "M6 5h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM3 10h18M8 3v4M16 3v4",
   list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
   settings:
@@ -202,7 +205,7 @@ export function Splash() {
   return (
     <main role="status" aria-label="Loading" className="flex flex-1 flex-col items-center justify-center gap-8 bg-brand text-white">
       <div className="flex size-[200px] items-center justify-center rounded-full bg-white/15">
-        <Icon d={paths.train} size={112} width={1.6} />
+        <Icon d={paths.trainFront} size={112} width={1.6} />
       </div>
       <Spinner size={28} />
     </main>

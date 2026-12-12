@@ -50,7 +50,7 @@ export function SignInForm({ google, devLogin, error: initialError }: { google: 
     <main className="flex flex-1 flex-col gap-8 bg-brand px-6 pt-20 pb-12 text-white">
       <div className="flex flex-1 items-center justify-center">
         <div className="flex size-[200px] items-center justify-center rounded-full bg-white/15">
-          <Icon d={paths.train} size={112} width={1.6} />
+          <Icon d={paths.trainFront} size={112} width={1.6} />
         </div>
       </div>
       <div className="flex flex-col gap-3">

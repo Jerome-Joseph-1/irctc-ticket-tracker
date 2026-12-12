@@ -21,10 +21,7 @@ export function tone(booking: LocalBooking, today: string) {
 export function TicketRow({ booking, today, onOpen }: { booking: LocalBooking; today: string; onOpen: () => void }) {
   const t = tone(booking, today);
   return (
-    <motion.button
-      layout
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
+    <button
       onClick={onOpen}
       className="flex w-full items-center gap-3.5 rounded-[14px] bg-white px-4 py-3.5 text-left"
     >
@@ -38,7 +35,7 @@ export function TicketRow({ booking, today, onOpen }: { booking: LocalBooking; t
         </span>
       </span>
       <Icon d={paths.chevron} size={16} stroke="#c4c4c7" width={2.4} />
-    </motion.button>
+    </button>
   );
 }
 
@@ -158,7 +155,7 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
                     >
                       <span
                         className={`flex size-8 items-center justify-center rounded-full text-lg transition-colors ${
-                          isSelected ? `font-bold text-white ${isToday ? "bg-today" : "bg-label"}` : `group-hover:bg-separator ${isToday ? "font-bold text-today" : day < today ? "text-[#8e8e93]" : ""}`
+                          isSelected ? `font-bold text-white ${isToday ? "bg-today" : "bg-label"}` : `group-hover:bg-separator ${isToday ? "font-bold text-today" : day < today ? "text-[#8e8e93]" : items.length ? "font-bold" : ""}`
                         }`}
                       >
                         {i + 1}
@@ -204,7 +201,7 @@ export function Calendar({ onOpen, onAdd }: { onOpen: (id: string) => void; onAd
             <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-5 pt-1 pb-4">
               {agenda.map(({ day, items }) => (
                 <div key={day} className="flex flex-col gap-2.5">
-                  {day !== selected && <span className="pt-1.5 text-[15px] font-semibold text-secondary">{dayLabel(day)}</span>}
+                  {day !== selected && <span className="pt-2 text-[17px] font-bold">{dayLabel(day)}</span>}
                   {day === selected && !items.length && <span className="py-1 text-[17px] text-secondary">No tickets this day</span>}
                   {items.map((b) => (
                     <TicketRow key={b.id} booking={b} today={today} onOpen={() => onOpen(b.id)} />
