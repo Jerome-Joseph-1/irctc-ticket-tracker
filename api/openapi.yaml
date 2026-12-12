@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ticket Tracker API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Backend for an offline-first PWA that stores travel tickets (PDFs), their details, and cached
     timetables. Indian Railways (IRCTC) is the first provider. Other providers (other railways,
@@ -14,20 +14,22 @@ info:
     - **Offline first.** The client generates booking ids (UUID v4). Every write is idempotent and
       safe to retry.
     - **Few calls.** `GET /sync` returns all changes since a cursor in one call.
-      `POST /schedules/lookup` refreshes every cached timetable in one call.
+      `GET /timetables/{kind}/changes` returns every timetable change since a version in one call.
     - **Documents bypass the API.** PDFs are uploaded to and downloaded from object storage with
       short-lived presigned URLs, issued only to the owner.
     - **Retention.** `localPurgeOn` = travel date + 7 days (Asia/Kolkata calendar date). The device
       deletes its PDF copy on that date. The server keeps the booking and PDF until
       `serverDeleteOn` = `localPurgeOn` + 1 year.
     - **Auth.** Sign-in is handled by Better Auth under `/api/auth/*` (Google OAuth 2.0). It is outside
-      this contract. Every operation here needs the session cookie.
+      this contract. Every operation here needs the session cookie (web) or a bearer token
+      (native shells), unless it says otherwise.
     - **Dates** are calendar dates (`YYYY-MM-DD`) in the booking's local time zone
       (Asia/Kolkata for IRCTC). Instants are RFC 3339 UTC.
 servers:
   - url: /api/v1
 security:
   - sessionCookie: []
+  - bearerToken: []
 tags:
   - name: Account
     description: The signed-in user
@@ -37,8 +39,8 @@ tags:
     description: Booking details, search and filters
   - name: Documents
     description: Ticket PDFs in object storage
-  - name: Schedules
-    description: Cached timetables, keyed by provider and service number
+  - name: Timetables
+    description: Whole timetables kept on the device, updated by version
 
 paths:
   /me:
@@ -66,8 +68,8 @@ paths:
         cursor it returns everything (first sign-in on a device). Past bookings are included, so
         the Archive list works offline. Documents are never included.
 
-        The client calls this when the app opens, when the network returns, and after its outbox
-        drains. It never polls more often than every 15 minutes.
+        The client calls this when the app opens or comes back to the front, when the network
+        returns, after its outbox drains, and when the user asks. It never polls on a timer.
       parameters:
         - name: cursor
           in: query
@@ -411,44 +413,116 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-
-  /schedules/{kind}/{serviceNumber}:
-    get:
-      tags: [Schedules]
-      operationId: getSchedule
-      summary: One timetable (conditional)
-      description: |
-        The server reads timetables from the provider's upstream source and caches each for 24 hours,
-        so many users asking for the same service cost one upstream call.
+    delete:
+      tags: [Documents]
+      operationId: deleteDocument
+      summary: Remove the PDF and keep the booking (idempotent)
+      description: Deletes the stored object and clears `document`. The booking version goes up.
       parameters:
-        - name: kind
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/Kind'
-        - name: serviceNumber
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/ServiceNumber'
-        - name: If-None-Match
-          in: header
-          required: false
-          schema:
-            type: string
+        - $ref: '#/components/parameters/IfMatch'
       responses:
         '200':
-          description: The timetable
+          description: Removed, or there was no document
           headers:
             ETag:
+              $ref: '#/components/headers/VersionETag'
+          content:
+            application/json:
               schema:
-                type: string
+                $ref: '#/components/schemas/Booking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          description: Changed since the given version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+
+  /timetables/{kind}/changes:
+    parameters:
+      - $ref: '#/components/parameters/KindPath'
+    get:
+      tags: [Timetables]
+      operationId: getTimetableChanges
+      summary: Timetable changes since the device's version, in one call
+      description: |
+        With no `since`, or when `since` is older than the server keeps changes, the response has
+        `snapshot` and no changes: download the snapshot, then call again with its version.
+        Otherwise it lists every service changed after `since`.
+      parameters:
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Changes, or a snapshot to download
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimetableChanges'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /timetables/{kind}/snapshots/{version}:
+    parameters:
+      - $ref: '#/components/parameters/KindPath'
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Timetables]
+      operationId: getTimetableSnapshot
+      summary: A whole timetable (public, cached forever)
+      description: |
+        Public data, so no sign-in is needed. Sent gzip-compressed with
+        `Cache-Control: public, max-age=31536000, immutable`, so a CDN serves repeat downloads.
+      security: []
+      responses:
+        '200':
+          description: The timetable at this version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimetableSnapshot'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /timetables/{kind}/services/{serviceNumber}:
+    parameters:
+      - $ref: '#/components/parameters/KindPath'
+      - name: serviceNumber
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ServiceNumber'
+    get:
+      tags: [Timetables]
+      operationId: getService
+      summary: One service, fetched from upstream if the timetable lacks it
+      description: |
+        Used when a user adds a train the device's timetable does not have. A service fetched from
+        upstream is stored, bumps the timetable version, and reaches other devices through
+        `changes`.
+      responses:
+        '200':
+          description: The service
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Schedule'
-        '304':
-          description: Not modified
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -456,40 +530,11 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
-          description: The upstream source is down and nothing is cached
+          description: The upstream source is down
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-
-  /schedules/lookup:
-    post:
-      tags: [Schedules]
-      operationId: lookupSchedules
-      summary: Refresh many cached timetables in one call
-      description: |
-        The client sends every service it needs, with the ETag of its cached copy if any. A full
-        timetable comes back only for services that are new to the client or have changed. The
-        client calls this at most once per 24 hours per service, and only when online.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ScheduleLookupRequest'
-      responses:
-        '200':
-          description: One result per requested service, in request order
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ScheduleLookupResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
 
 components:
   securitySchemes:
@@ -498,8 +543,18 @@ components:
       in: cookie
       name: __Secure-better-auth.session_token
       description: Better Auth session cookie (httpOnly). Locally over http the name has no `__Secure-` prefix.
+    bearerToken:
+      type: http
+      scheme: bearer
+      description: Better Auth session token, for the native shells
 
   parameters:
+    KindPath:
+      name: kind
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Kind'
     BookingId:
       name: bookingId
       in: path
@@ -573,7 +628,7 @@ components:
       properties:
         id:
           type: string
-          format: uuid
+          maxLength: 64
         email:
           type: string
           format: email
@@ -927,53 +982,49 @@ components:
           type: string
           format: date-time
 
-    ScheduleLookupRequest:
+    TimetableChanges:
       type: object
-      additionalProperties: false
-      required: [items]
+      required: [kind, version, changed, removed]
       properties:
-        items:
+        kind:
+          $ref: '#/components/schemas/Kind'
+        version:
+          type: integer
+          minimum: 0
+          description: The version the device has after applying this response
+        snapshot:
+          type: object
+          nullable: true
+          required: [version, url]
+          properties:
+            version:
+              type: integer
+              minimum: 1
+            url:
+              type: string
+              format: uri-reference
+        changed:
           type: array
-          minItems: 1
-          maxItems: 50
           items:
-            type: object
-            additionalProperties: false
-            required: [kind, serviceNumber]
-            properties:
-              kind:
-                $ref: '#/components/schemas/Kind'
-              serviceNumber:
-                $ref: '#/components/schemas/ServiceNumber'
-              etag:
-                type: string
-                maxLength: 128
+            $ref: '#/components/schemas/Schedule'
+        removed:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceNumber'
 
-    ScheduleLookupResponse:
+    TimetableSnapshot:
       type: object
-      required: [results]
+      required: [kind, version, services]
       properties:
-        results:
+        kind:
+          $ref: '#/components/schemas/Kind'
+        version:
+          type: integer
+          minimum: 1
+        services:
           type: array
           items:
-            type: object
-            required: [kind, serviceNumber, result]
-            properties:
-              kind:
-                $ref: '#/components/schemas/Kind'
-              serviceNumber:
-                $ref: '#/components/schemas/ServiceNumber'
-              result:
-                type: string
-                enum: [changed, not_modified, not_found, unavailable, unsupported]
-              etag:
-                type: string
-              schedule:
-                type: object
-                allOf:
-                  - $ref: '#/components/schemas/Schedule'
-                nullable: true
-                description: Present only when `result` is `changed`
+            $ref: '#/components/schemas/Schedule'
 
     Problem:
       type: object

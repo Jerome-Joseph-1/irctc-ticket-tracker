@@ -41,6 +41,7 @@ Phone / browser (PWA)                               Vercel (Next.js)            
 | Bottom sheets | `vaul` | iOS-like sheets, drag to dismiss |
 | Motion | `motion` | Springs, respects reduced motion |
 | Long lists / calendar | `@tanstack/react-virtual` | Smooth scrolling across years of months |
+| Reminders | `web-push`, `@upstash/qstash` | Web Push (VAPID). QStash fires each reminder at its exact time (Vercel Hobby cron runs once a day) |
 | Tests | `vitest`, `@playwright/test` | Unit, API and offline end-to-end |
 | Spec checks | `@apidevtools/swagger-cli`, `@redocly/cli` | Already in place |
 
@@ -98,39 +99,123 @@ R2 object key: `users/<userId>/<sha256>.pdf`. Users never see other users' keys.
   R2 objects and marks bookings deleted where `server_delete_on <= today`, where
   `server_delete_on = localPurgeOn + 1 year`. Tombstones are kept 90 days for sync, then removed.
 
-## 7. Local development
+## 7. Sync
+
+- Triggers: app open, app back in front, network back, right after any local change. No timers.
+- One `GET /sync` call returns everything changed since the device's cursor. Then the device
+  downloads PDFs for bookings inside their device window, at most once each (keyed by SHA-256).
+- Status pill in the top-left of Calendar and Trips: Offline, Syncing, Synced. It hides 1.5 s
+  after a sync ends.
+- Trips: pull down at the top of the list to sync. The Calendar has no pull to refresh, because
+  pulling down there scrolls back through past months.
+- Settings: last synced time, changes waiting to upload, Sync now, download upcoming tickets again,
+  update timetable. These are the manual fallbacks when something fails.
+
+## 8. Reading ticket PDFs (IRCTC)
+
+Runs on the device. The server never reads PDF content.
+
+1. `pdfjs-dist` (in a Web Worker) returns text items with positions.
+2. Items are grouped into lines by y, and each line keeps x positions.
+3. Detect: "Electronic Reservation Slip" and a 10-digit PNR. Two layouts are known: the browser
+   printed ERS (2021, "Label: value" on one line) and the emailed ERS (2023, label above value).
+4. One rule reads both: a label's value is the text after it on the same line, else the text in
+   the same column on the next line.
+   - Fields: PNR, train number and name, class, quota, distance, booking date, start date,
+     departure and arrival (time and date), from, boarding at, to.
+   - Stations match `NAME (CODE)`. In the 2023 layout the three station columns are booked from,
+     boarding and destination.
+   - The travel date is the departure date at the boarding station, not the train's start date.
+5. Passengers: rows of the table after "Passenger Details", split by the header columns (Name,
+   Age, Sex or Gender, Booking Status, Current Status), until "Acronyms", "Transaction ID" or the
+   GST section. Statuses parse into status, coach, seat, seat type and waitlist number
+   (`CNF/B5/55/SIDE LOWER`, `RAC/12`, `WL/34`, `RLWL/5`, `PQWL/3`, `CAN`).
+6. Never read: mobile number, address, fare, transaction id, GST details.
+7. Values that fail validation (PNR not 10 digits, train not 5 digits, impossible dates) are left
+   empty. "N.A." times are left empty and filled from the timetable.
+8. Tests use anonymised fixtures: the positioned text items of real tickets with names, PNR and
+   transaction id replaced. Real PDFs are never committed.
+
+## 9. Timetables
+
+- Base data: [Indian-Railway-Data](https://github.com/prasenjit-27/Indian-Railway-Data) (MIT,
+  August 2026, 5,208 trains). `npm run timetable:import <trains.json>` loads it into `schedules`.
+- Each change to a train bumps a per-kind version (`timetable_versions`).
+- Devices keep the whole timetable. First run downloads a snapshot (about 2 MB gzipped), cached
+  forever by version. Later syncs ask `GET /timetables/{kind}/changes?since=<version>` and get only
+  changed trains, or a pointer to a new snapshot when too far behind.
+- Fresh data: a `ScheduleSource` adapter (RailRadar free tier) refreshes trains on upcoming
+  bookings once a day, and fetches a train the dataset lacks when a user adds it. The ticket's own
+  departure and arrival always win over the timetable for that trip.
+- Local development and tests use a fixture source.
+
+## 10. Reminders
+
+- Web: Web Push. On iPhone this needs the app added to the Home Screen (iOS 16.4+).
+- When a booking with a departure time is saved, the server schedules a QStash message for
+  departure minus the user's lead time (1, 3 or 6 hours, default 3). A daily job schedules anything
+  missed. When the message fires, the server re-checks the booking before sending, so edits and
+  deletes need no cancelling. Push TTL is the lead time, so a late reminder is dropped.
+- Payload: train number, time and station only. No names or PNR.
+- Offline fallback: the app shows a banner for today's trains without any network.
+
+## 11. Native apps (Android, iOS)
+
+Possible with Capacitor, without a rewrite. The code is kept ready for it now. The native shells
+are added only if the web app is not enough.
+
+- The UI is client-only: pages are client components that read from IndexedDB and call the API.
+  No server components fetch user data, and no server actions.
+- `next.config.ts` switches on `NATIVE_BUILD=1` to `output: "export"` with
+  `pageExtensions: ["tsx"]`. Route handlers are always `route.ts`, so the static export for the
+  native shell leaves the API out. The web build on Vercel is unchanged.
+- The API base URL comes from `NEXT_PUBLIC_API_URL` (empty on the web, the Vercel URL in the
+  shell). Better Auth's `bearer` plugin lets the shell send a token instead of a cookie. Google
+  sign-in in the shell uses a native Google sign-in plugin and Better Auth's ID-token sign-in.
+- Device features go through one small `platform` module: notifications (Web Push on the web,
+  local notifications in the shell, which also work offline) and opening a PDF. Only the web
+  version is written until the shell exists.
+- Costs if we ship: Apple Developer ($99 a year), Google Play ($25 once), store reviews.
+
+## 12. Local development
 
 ```bash
-docker compose up -d          # Postgres (MinIO, the R2 stand-in, comes with step 2)
+docker compose up -d          # Postgres and MinIO (the R2 stand-in)
 cp .env.example .env.local    # DEV_LOGIN=true, local URLs. Set BETTER_AUTH_SECRET
 npm install
 npm run db:migrate
 npm run dev                   # sign in with any username and a password of 8+ characters
 ```
 
-## 8. Build order
+## 13. Build order
 
-Each step is one branch, merged into `main` when its checks pass.
+Each item is one branch, merged into `main` when its checks pass.
 
-1. **Foundation.** Next.js app, Tailwind, Drizzle schema and migrations, docker compose, `.env.example`,
-   Better Auth (Google + guarded dev login, with its test), CI.
-2. **API.** Route handlers for the spec: `/me`, `/sync`, `/bookings`, documents (presigned upload
-   and download), with ownership checks. Integration tests against Postgres and MinIO.
-3. **Offline core.** Dexie schema, outbox and sync loop, service worker, purge job. Playwright test
-   in offline mode.
-4. **IRCTC provider.** PDF text extraction and parsing, including multiple passengers and statuses.
-   Unit tests on fixture PDFs.
-5. **Screens.** Calendar (all five views), Trips with filters, Add ticket flow with the date picker,
-   Ticket, Archive, Sign in, following the design board.
-6. **Schedules.** Schedule source adapter, `/schedules` endpoints, offline cache on the device.
-7. **Retention cron and hardening.** Rate limits, error reporting with personal data scrubbed, final
-   pass over `docs/test-plan.md`.
+**P0: a usable app to deploy.**
+1. Foundation (done). Next.js, Drizzle schema and migrations, Better Auth with guarded dev login, CI.
+2. API: `/me`, `/sync`, `/bookings`, documents (upload, download, remove), ownership checks.
+   Integration tests against Postgres and MinIO.
+3. IRCTC provider: PDF reading as in section 8, both known layouts, several passengers.
+4. Offline core: Dexie store, outbox, sync loop and status pill, service worker, PDF cache,
+   device purge, installable manifest.
+5. Screens: Sign in, Calendar month view with the tapped-day list, Add ticket (choose PDF, check
+   details, date picker), Ticket (open PDF), Edit and delete, Trips list, Settings (sync now,
+   download again, sign out).
 
-## 9. Open questions
+**P1: the rest of the requirements.**
+6. Timetables: import, snapshot and changes endpoints, RailRadar adapter, schedule on the Ticket
+   screen.
+7. Calendar Day, 3 Days, Week and Year views. Trips filters and pull to refresh. Archive.
+8. Reminders: push subscriptions, settings, QStash scheduling, offline banner.
+9. Server retention cron, rate limits, error reporting with personal data scrubbed.
 
-1. **Train schedule data.** IRCTC has no public schedule API. Which provider should we use (for
-   example a RapidAPI IRCTC API or RailRadar), and will you provide a key? Until then a fixture
-   source is used.
-2. **Sample tickets.** A few real IRCTC e-ticket PDFs (personal data can be redacted) are needed to
-   build and test the parser: single passenger, several passengers, RAC/WL, and a scanned one.
-3. **Postgres host.** Neon through the Vercel marketplace is assumed.
+**P2: later.**
+10. Native shells (Capacitor) if the web app is not enough.
+11. OCR for scanned tickets, more providers (flights, other railways), swipe to delete.
+
+## 14. Open questions
+
+1. **RailRadar key.** Needed for step 6. Until then the fixture source is used.
+2. **More sample tickets.** A 2024 to 2026 ticket and one with RAC or waitlist.
+3. **Upstash account.** Needed for step 7.
+4. **Postgres host.** Neon through the Vercel marketplace is assumed.

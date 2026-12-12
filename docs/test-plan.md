@@ -58,14 +58,14 @@ Legend: **U** unit · **I** integration (app + API) · **E** end-to-end on a rea
 
 | ID | Type | Case | Expected |
 |---|---|---|---|
-| T-36 | I | Ticket saved offline with a train number never seen before | Ticket screen: "Downloads when you're online". On reconnect, one `schedules:lookup` call fetches it, and afterwards it works offline. |
-| T-37 | I | 12 tickets across 5 trains, app opens online | **One** `POST /schedules/lookup` with 5 items, each with its ETag. Only changed schedules return a body. |
-| T-38 | I | Same train looked up 10 minutes later | No call at all (24 h client freshness). |
-| T-39 | I | Upstream provider down, server has a cached copy | `changed` or `not_modified` from the cache. If there is no cached copy, the result is `unavailable` and the app keeps its old copy with "Last updated 3 days ago". |
-| T-40 | I | Train number that does not exist | `not_found`. The ticket shows "No schedule for this train" and does not retry within 24 h. |
+| T-36 | I | First sign-in on a device | One `changes` call with no `since` returns a snapshot pointer. The snapshot downloads once (gzip, about 2 MB), then any train number works offline. |
+| T-37 | I | App opens online, timetable 3 days old | **One** `GET /timetables/rail.in.irctc/changes?since=<v>` returns only the trains changed since. No per-train calls. |
+| T-38 | I | Device far behind (older than the kept change history) | `changes` returns a new snapshot pointer instead of a long list. The device replaces its timetable. |
+| T-39 | I | Ticket saved offline for a train missing from the timetable | Ticket screen: "Schedule downloads when you're online". On reconnect, one `services/{number}` call fetches it, and the train reaches other devices through `changes`. |
+| T-40 | I | Train number that does not exist, or upstream down | `404` or `503`. The ticket shows "No schedule for this train" and keeps the ticket's own times. No retry within 24 h. |
 | T-41 | U | Boarding at an intermediate station (Kota) on day 2 of the run | The schedule highlights Kota as **Board** and shows calendar dates per stop from the travel date and `dayOffset`. |
 | T-42 | U | Timetable revision (`validFrom` after the travel date) | The schedule that applies on the travel date is used. |
-| T-43 | I | 1,000 users open the app at 09:00 with the same train | The server makes at most one upstream call per train per 24 h. |
+| T-43 | I | 1,000 users open the app at 09:00 | Snapshot downloads come from the CDN cache. The server makes at most one upstream call per train per 24 h. |
 
 ## 5. Calendar, Trips and date picking (UI)
 
