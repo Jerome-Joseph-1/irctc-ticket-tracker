@@ -7,20 +7,26 @@ type SeatStatus = NonNullable<Traveller["bookingStatus"]>;
 
 const center = (item: TextItem) => item.x + item.w / 2;
 
-/** Items within 3 points of each other vertically form one line, read left to right. */
+/**
+ * Items within 8 points of the previous item vertically form one line, read left to right, so a
+ * table cell that wraps ("THIRD AC ECONOMY" over "(3E)") stays on its row.
+ */
 function toLines(items: TextItem[]): Line[] {
   const lines: Line[] = [];
   for (const item of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) {
     const line = lines.at(-1);
-    if (line && Math.abs(line[0].y - item.y) <= 3) line.push(item);
+    if (line && item.y - line.at(-1)!.y <= 8) line.push(item);
     else lines.push([item]);
   }
   return lines.map((line) => line.sort((a, b) => a.x - b.x));
 }
 
+const nearest = (items: TextItem[], to: TextItem) =>
+  items.reduce((a, b) => (Math.abs(center(a) - center(to)) <= Math.abs(center(b) - center(to)) ? a : b));
+
 /**
- * A label's value is the text after it in the same item ("PNR No: 6549516348"), else the item in
- * the same column on the next line (label above value).
+ * A label's value is the text after it in the same item ("PNR No: 6549516348"), else the items on
+ * the next line that sit under it rather than under another label (label above value).
  */
 function field(lines: Line[], label: RegExp): string | undefined {
   const pattern = new RegExp(`^(?:${label.source})(?![A-Za-z])\\s*[:*]?\\s*(.*)$`, "i");
@@ -31,8 +37,10 @@ function field(lines: Line[], label: RegExp): string | undefined {
       if (match[1]) return match[1].trim();
       const below = lines[i + 1];
       if (!below || below[0].y - item.y > 30) return undefined;
-      const nearest = below.reduce((a, b) => (Math.abs(center(a) - center(item)) <= Math.abs(center(b) - center(item)) ? a : b));
-      return Math.abs(center(nearest) - center(item)) < 60 ? nearest.str : undefined;
+      const cell = below
+        .filter((value) => nearest(line, value) === item && Math.abs(center(value) - center(item)) < 60)
+        .sort((a, b) => a.y - b.y);
+      return cell.length ? cell.map((value) => value.str).join(" ") : undefined;
     }
   }
   return undefined;
@@ -73,15 +81,19 @@ export function seatStatus(text: string): SeatStatus {
 
 const GENDER: Record<string, Traveller["gender"]> = { M: "M", MALE: "M", F: "F", FEMALE: "F", T: "T", TRANSGENDER: "T" };
 
-/** Rows of the passenger table, split by the header's column centres. */
+/**
+ * Rows of the passenger table, split by the header's column centres. A row starts with its number,
+ * alone ("1.") or joined to the name ("1. A PASSENGER").
+ */
 function travellers(lines: Line[]): Traveller[] {
   const start = lines.findIndex((line) => line.some((i) => i.str === "Name") && line.some((i) => i.str === "Age"));
   if (start < 0) return [];
   const columns = lines[start].map((item) => ({ name: item.str.toLowerCase(), at: center(item) }));
   const result: Traveller[] = [];
   for (const line of lines.slice(start + 1)) {
-    if (!/^\d{1,2}\.?$/.test(line[0].str)) break;
-    const cells: Record<string, string> = {};
+    const number = /^\d{1,2}\.?(?:\s+(.*))?$/.exec(line[0].str);
+    if (!number) break;
+    const cells: Record<string, string> = number[1] ? { name: number[1] } : {};
     for (const item of line.slice(1)) {
       const column = columns.reduce((a, b) => (Math.abs(a.at - center(item)) <= Math.abs(b.at - center(item)) ? a : b));
       cells[column.name] = cells[column.name] ? `${cells[column.name]} ${item.str}` : item.str;
@@ -119,7 +131,9 @@ export function parse(items: TextItem[]): ParsedTicket | null {
   const arrival = get(/(?:Scheduled\s+)?Arrival/);
   const departureDate = date(departure);
   const arrivalDate = date(arrival);
-  const travelDate = departureDate ?? date(get(/Date Of Boarding/)) ?? date(get(/Date Of Journey/));
+  const startDate = date(get(/Start Date/));
+  // "Departure* N.A." on some tickets: the train's start date is the best date left.
+  const travelDate = departureDate ?? date(get(/Date Of Boarding/)) ?? date(get(/Date Of Journey/)) ?? startDate;
   const offset = departureDate && arrivalDate ? differenceInCalendarDays(arrivalDate, departureDate) : undefined;
 
   const train = /^(\d{5})\s*\/\s*(.+)$/.exec(get(/Train No\.?\s*(?:&|\/)\s*Name/) ?? "");
@@ -133,7 +147,7 @@ export function parse(items: TextItem[]): ParsedTicket | null {
     ...(code(get(/Quota/)) && { quota: code(get(/Quota/)) }),
     ...(distance && { distanceKm: Number(distance[1]) }),
     ...(bookedOn && { bookedAt: `${bookedOn}T${booked[2]}+05:30` }),
-    ...(date(get(/Start Date/)) && { startDate: date(get(/Start Date/)) }),
+    ...(startDate && { startDate }),
   };
   const fields: ParsedTicket = {
     travelDate,

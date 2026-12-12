@@ -3,7 +3,9 @@ import { bookingInput } from "@/lib/api/schemas";
 import { readTicket } from "@/providers";
 import type { TextItem } from "../types";
 import emailed from "./fixtures/ers-emailed.json";
+import joinedNumbers from "./fixtures/ers-joined-numbers.json";
 import printed from "./fixtures/ers-printed.json";
+import wrappedClass from "./fixtures/ers-wrapped-class.json";
 import { parse, seatStatus } from "./parse";
 import { irctc } from ".";
 
@@ -56,6 +58,23 @@ describe("IRCTC ticket reader", () => {
     expect(ticket).not.toHaveProperty("arrivalDayOffset");
   });
 
+  it("reads every passenger when the row number and name share one item", () => {
+    // Emailed layout with a two-line "Catering Service Option" column in the header.
+    const ticket = parse(joinedNumbers);
+    expect(ticket).toMatchObject({ travelDate: "2030-02-15", serviceNumber: "12345", reference: "1000000003", travelClass: "2A", departureTime: "11:20" });
+    expect(ticket?.travellers).toEqual([
+      expect.objectContaining({ name: "PASSENGER ONE", age: 30, gender: "M", currentStatus: expect.objectContaining({ coach: "A1", seat: "10", seatType: "UPPER" }) }),
+      expect.objectContaining({ name: "PASSENGER TWO", age: 40, gender: "M", currentStatus: expect.objectContaining({ status: "RAC", waitlistNumber: 12 }) }),
+    ]);
+  });
+
+  it("reads a class that wraps onto two lines, and dates the trip by the start date when times are N.A.", () => {
+    const ticket = parse(wrappedClass);
+    expect(ticket).toMatchObject({ travelDate: "2030-02-16", serviceNumber: "12346", serviceName: "SAMPLE EXP", reference: "1000000004", travelClass: "3E" });
+    expect(ticket).not.toHaveProperty("departureTime");
+    expect(ticket?.travellers).toEqual([expect.objectContaining({ name: "PASSENGER TWO", age: 40, currentStatus: expect.objectContaining({ status: "WL", waitlistNumber: 7 }) })]);
+  });
+
   it("never reads mobile number, address, fare or transaction id", () => {
     for (const fixture of [emailed, printed]) {
       const text = JSON.stringify(parse(fixture));
@@ -64,7 +83,7 @@ describe("IRCTC ticket reader", () => {
   });
 
   it("gives fields the API accepts, marked as extracted", () => {
-    for (const fixture of [emailed, printed]) {
+    for (const fixture of [emailed, printed, joinedNumbers, wrappedClass]) {
       const input = readTicket(fixture);
       expect(input?.kind).toBe(irctc.kind);
       expect(input?.fieldSources?.reference).toBe("extracted");
@@ -75,7 +94,11 @@ describe("IRCTC ticket reader", () => {
 
   it("leaves invalid values empty", () => {
     const broken = emailed.map((item) =>
-      item.str === "1000000002" ? { ...item, str: "12345" } : item.str.startsWith("Departure") ? { ...item, str: "Departure* 15:10 31-Feb-2030" } : item,
+      item.str === "1000000002"
+        ? { ...item, str: "12345" }
+        : /^(Departure|Start Date)/.test(item.str)
+          ? { ...item, str: item.str.replace(/\d{2}-[A-Za-z]{3}-\d{4}/, "31-Feb-2030") }
+          : item,
     );
     const ticket = parse(broken);
     expect(ticket).not.toHaveProperty("reference");
