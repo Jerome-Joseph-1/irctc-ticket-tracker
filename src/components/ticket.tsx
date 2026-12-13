@@ -86,7 +86,7 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
       </div>
     );
 
-    // Beside the Trips list: the trip at a glance, as on the board's Trips screen.
+    // Beside the Trips list: the trip at a glance, with its schedule.
     if (pane)
       return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -97,39 +97,42 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
             </div>
             {buttons}
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-2 pb-7">
-            <div className="flex flex-col gap-5">
-              <section className={`${panel} flex flex-col gap-5 px-6 py-[22px]`}>
-                <div className="grid grid-cols-[auto_1fr_auto] items-center gap-5">
-                  <div className={fact}>
-                    <span className="text-4xl font-extrabold tracking-tight tabular-nums">{booking.departureTime ?? "—"}</span>
-                    <span className="text-[15px] font-semibold">{placeName(from)}</span>
-                  </div>
-                  <span className="h-0.5 bg-[#bfe6cc]" />
-                  <div className={`${fact} text-right`}>
-                    <span className="text-4xl font-extrabold tracking-tight tabular-nums">{booking.arrivalTime ?? "—"}</span>
-                    <span className="text-[15px] font-semibold">{placeName(booking.destination)}</span>
-                  </div>
-                </div>
-                {facts([
-                  ["Train", booking.serviceNumber],
-                  ["Class", booking.travelClass],
-                  ["PNR", booking.reference && pnrLabel(booking.reference)],
-                  ["Status", people.length ? statusWord(booking) : null, !isConfirmed(booking)],
-                ])}
-              </section>
-              {!!people.length && (
-                <section className={`${panel} flex flex-col px-5 py-[18px]`}>
-                  <h3 className="mb-2 text-lg font-bold">Passengers</h3>
-                  {people.map((t, i) => (
-                    <div key={i} className="grid min-h-[46px] grid-cols-[1.4fr_0.8fr_1fr] items-center border-t border-separator text-[15px]">
-                      <span className="truncate font-semibold">{personName(t.name) || `Passenger ${i + 1}`}</span>
-                      <span className="text-secondary">{ageOf(t)}</span>
-                      <span>{seatOf(t)}</span>
+          <div className="@container min-h-0 flex-1 overflow-y-auto px-7 pt-2 pb-7">
+            <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]">
+              <div className="flex flex-col gap-5">
+                <section className={`${panel} flex flex-col gap-5 px-6 py-[22px]`}>
+                  <div className="grid grid-cols-[auto_1fr_auto] items-center gap-5">
+                    <div className={fact}>
+                      <span className="text-4xl font-extrabold tracking-tight tabular-nums">{booking.departureTime ?? "—"}</span>
+                      <span className="text-[15px] font-semibold">{placeName(from)}</span>
                     </div>
-                  ))}
+                    <span className="h-0.5 bg-[#bfe6cc]" />
+                    <div className={`${fact} text-right`}>
+                      <span className="text-4xl font-extrabold tracking-tight tabular-nums">{booking.arrivalTime ?? "—"}</span>
+                      <span className="text-[15px] font-semibold">{placeName(booking.destination)}</span>
+                    </div>
+                  </div>
+                  {facts([
+                    ["Train", booking.serviceNumber],
+                    ["Class", booking.travelClass],
+                    ["PNR", booking.reference && pnrLabel(booking.reference)],
+                    ["Status", people.length ? statusWord(booking) : null, !isConfirmed(booking)],
+                  ])}
                 </section>
-              )}
+                {!!people.length && (
+                  <section className={`${panel} flex flex-col px-5 py-[18px]`}>
+                    <h3 className="mb-2 text-lg font-bold">Passengers</h3>
+                    {people.map((t, i) => (
+                      <div key={i} className="grid min-h-[46px] grid-cols-[1.4fr_0.8fr_1fr] items-center border-t border-separator text-[15px]">
+                        <span className="truncate font-semibold">{personName(t.name) || `Passenger ${i + 1}`}</span>
+                        <span className="text-secondary">{ageOf(t)}</span>
+                        <span>{seatOf(t)}</span>
+                      </div>
+                    ))}
+                  </section>
+                )}
+              </div>
+              <ScheduleCard booking={booking} />
             </div>
           </div>
         </div>
