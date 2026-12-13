@@ -23,6 +23,27 @@ export function useStops(booking: LocalBooking | undefined) {
   return { schedule, stops, board, leave, mine: board >= 0 && leave > board };
 }
 
+/** Stops with arrival and departure times; the `board` and `leave` stops (indexes in `stops`, or -1) in bold. */
+export function StopList({ stops, shown = stops, board, leave }: { stops: Timetable["stops"]; shown?: Timetable["stops"]; board: number; leave: number }) {
+  return (
+    <div className="flex flex-col">
+      {shown.map((stop, i) => {
+        const index = stops.indexOf(stop);
+        const yours = index === board || index === leave;
+        return (
+          <div key={stop.seq} className="relative grid grid-cols-[22px_1fr_56px_56px] items-center gap-2 py-[7px]">
+            {i < shown.length - 1 && <span className="absolute top-5 -bottom-3.5 left-1.5 w-0.5 bg-[#bfe6cc]" />}
+            <span className={`relative size-3.5 rounded-full border-2 ${yours ? "border-brand bg-brand" : "border-[#c7c7cc] bg-white"}`} />
+            <span className={`truncate text-[15px] ${yours ? "font-bold" : ""}`}>{placeName(stop.place)}</span>
+            <span className="text-right text-sm text-secondary tabular-nums">{index === board ? "—" : (stop.arrival ?? "—")}</span>
+            <span className={`text-right text-sm tabular-nums ${yours ? "font-bold" : ""}`}>{index === leave ? "—" : (stop.departure ?? "—")}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Desktop: the traveller's stops in one card, with arrival and departure times. */
 export function ScheduleCard({ booking }: { booking: LocalBooking }) {
   const found = useStops(booking);
@@ -37,21 +58,7 @@ export function ScheduleCard({ booking }: { booking: LocalBooking }) {
         <h2 className="text-lg font-bold">Schedule</h2>
         <span className="text-[13px] text-secondary">Arr · Dep</span>
       </div>
-      <div className="flex flex-col">
-        {shown.map((stop, i) => {
-          const index = stops.indexOf(stop);
-          const yours = mine && (index === board || index === leave);
-          return (
-            <div key={stop.seq} className="relative grid grid-cols-[22px_1fr_56px_56px] items-center gap-2 py-[7px]">
-              {i < shown.length - 1 && <span className="absolute top-5 -bottom-3.5 left-1.5 w-0.5 bg-[#bfe6cc]" />}
-              <span className={`relative size-3.5 rounded-full border-2 ${yours ? "border-brand bg-brand" : "border-[#c7c7cc] bg-white"}`} />
-              <span className={`truncate text-[15px] ${yours ? "font-bold" : ""}`}>{placeName(stop.place)}</span>
-              <span className="text-right text-sm text-secondary tabular-nums">{index === board ? "—" : (stop.arrival ?? "—")}</span>
-              <span className={`text-right text-sm tabular-nums ${yours ? "font-bold" : ""}`}>{index === leave ? "—" : (stop.departure ?? "—")}</span>
-            </div>
-          );
-        })}
-      </div>
+      <StopList stops={stops} shown={shown} board={mine ? board : -1} leave={mine ? leave : -1} />
       <span className="text-[13px] text-secondary">
         {mine && !all && `Showing your 2 stops and ${leave - board - 1} between.${nextDay ? ` Day ${nextDay.dayOffset - stops[board].dayOffset + 1} starts at ${placeName(nextDay.place)}.` : ""} `}
         {mine && (

@@ -82,6 +82,8 @@ export const paths = {
   offline: "M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M3 3l18 18",
   archive: "M4.5 4h15A1.5 1.5 0 0 1 21 5.5v2A1.5 1.5 0 0 1 19.5 9h-15A1.5 1.5 0 0 1 3 7.5v-2A1.5 1.5 0 0 1 4.5 4zM5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4",
   search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2",
+  swap: "M7 4v16M3.5 7.5 7 4l3.5 3.5M17 20V4M13.5 16.5 17 20l3.5-3.5",
   trash: "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
 };
 
@@ -133,18 +135,19 @@ export const SectionTitle = ({ children }: { children: ReactNode }) => (
   <h2 className="px-4 text-[13px] tracking-wide text-secondary uppercase">{children}</h2>
 );
 
-export type Tab = "calendar" | "trips" | "archive" | "settings";
+export type Tab = "calendar" | "trips" | "schedules" | "archive" | "settings";
 
 export const tabs: { id: Tab; label: string; icon: string }[] = [
   { id: "calendar", label: "Calendar", icon: paths.calendar },
   { id: "trips", label: "Trips", icon: paths.list },
+  { id: "schedules", label: "Schedules", icon: paths.clock },
   { id: "archive", label: "Archive", icon: paths.archive },
   { id: "settings", label: "Settings", icon: paths.settings },
 ];
 
 export function TabBar({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
   return (
-    <nav className="grid shrink-0 grid-cols-4 border-t-[0.5px] border-[#c6c6c8] bg-[#f9f9f9]/95 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur">
+    <nav className="grid shrink-0 grid-cols-5 border-t-[0.5px] border-[#c6c6c8] bg-[#f9f9f9]/95 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur">
       {tabs.map((t) => (
         <button
           key={t.id}

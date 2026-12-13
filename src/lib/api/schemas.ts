@@ -66,6 +66,15 @@ export type ScheduleLookup = z.infer<typeof scheduleLookup>;
 export type Schedule = S["Schedule"];
 export type ScheduleLookupResult = S["ScheduleLookupResult"];
 
+const query = z.string().trim().min(2).max(60);
+const placeCode = z.string().trim().min(1).max(8);
+
+export const findServices = z.union([z.strictObject({ kind, q: query }), z.strictObject({ kind, from: placeCode, to: placeCode })]);
+export const findPlaces = z.strictObject({ kind, q: query });
+
+export type Place = S["Place"];
+export type ServiceMatch = S["ServiceMatch"];
+
 export const pushSubscription = z.strictObject({
   endpoint: z.url().max(1000),
   keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),

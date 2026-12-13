@@ -6,6 +6,8 @@ import { apiLimits, bookings } from "@/lib/db/schema";
 import { LIMITS } from "@/lib/rate-limit";
 import * as retention from "../cron/daily/route";
 import * as lookup from "./schedules/lookup/route";
+import * as places from "./places/route";
+import * as services from "./services/route";
 import * as subscription from "./push/subscription/route";
 import * as job from "../jobs/reminder/route";
 import { TZDate } from "@date-fns/tz";
@@ -414,6 +416,34 @@ describe("schedules", () => {
     expect((await ask(alice, { kind: "rail.in.irctc", services: [{ serviceNumber: "12 951" }] })).status).toBe(400);
     const other = await ask(alice, { kind: "flight", services: [{ serviceNumber: "AI101" }] });
     expect(await other.json()).toEqual({ schedules: [], missing: ["AI101"] });
+  });
+});
+
+describe("timetable search", () => {
+  const find = async (route: typeof services | typeof places, path: string, query: string) =>
+    route.GET(request("GET", path, { cookie: alice, query }), params({}));
+
+  it("finds services by number, by name and between two places", async () => {
+    const byNumber = await (await find(services, "/services", "?kind=rail.in.irctc&q=1295")).json();
+    expect(byNumber.services).toMatchObject([{ serviceNumber: "12951", serviceName: expect.stringContaining("Rajdhani") }]);
+    const byName = await (await find(services, "/services", "?kind=rail.in.irctc&q=tejas%20rajdhani")).json();
+    expect(byName.services).toHaveLength(1);
+    const between = await (await find(services, "/services", "?kind=rail.in.irctc&from=st&to=NDLS")).json();
+    expect(between.services).toMatchObject([{ serviceNumber: "12951", from: { place: { code: "ST" }, time: "19:48", dayOffset: 0 }, to: { place: { code: "NDLS" }, dayOffset: 1 } }]);
+    const backwards = await (await find(services, "/services", "?kind=rail.in.irctc&from=NDLS&to=ST")).json();
+    expect(backwards.services).toEqual([]);
+  });
+
+  it("finds places by code or name", async () => {
+    const found = await (await find(places, "/places", "?kind=rail.in.irctc&q=vadodara")).json();
+    expect(found.places).toEqual([{ code: "BRC", name: "Vadodara Jn" }]);
+  });
+
+  it("rejects malformed searches and kinds without a search", async () => {
+    expect((await find(services, "/services", "?kind=rail.in.irctc&q=1")).status).toBe(400);
+    expect((await find(services, "/services", "?kind=rail.in.irctc&from=ST")).status).toBe(400);
+    expect((await find(places, "/places", "?kind=flight&q=delhi")).status).toBe(400);
+    expect((await services.GET(request("GET", "/services", { query: "?kind=rail.in.irctc&q=12951" }), params({}))).status).toBe(401);
   });
 });
 

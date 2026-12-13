@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { BookingInput, Schedule } from "@/lib/api/schemas";
+import type { BookingInput, Place, Schedule, ServiceMatch } from "@/lib/api/schemas";
 
 /** A piece of text on a PDF page. `y` grows downwards. */
 export interface TextItem {
@@ -18,6 +18,16 @@ export type Timetable = Pick<Schedule, "serviceName" | "runsOn" | "stops">;
 /** Server only. A service's timetable, or null when the source does not know it. Throws when the source is down. */
 export type ScheduleSource = (serviceNumber: string) => Promise<Timetable | null>;
 
+/** Server only. Looks services and places up at the provider's source. Throws when the source is down. */
+export interface Finder {
+  /** Services whose number or name matches `query`. */
+  services: (query: string) => Promise<ServiceMatch[]>;
+  /** Services that run from one place to the other, with their times there. */
+  between: (from: string, to: string) => Promise<ServiceMatch[]>;
+  /** Places whose code or name matches `query`. */
+  places: (query: string) => Promise<Place[]>;
+}
+
 /** One ticket type. Registered in `src/providers/index.ts`. Core code never imports a provider directly. */
 export interface Provider {
   kind: string;
@@ -28,4 +38,6 @@ export interface Provider {
   parse?: (items: TextItem[]) => ParsedTicket | null;
   /** Loads the timetable source on the server only, so it stays out of the app bundle. */
   schedules?: () => Promise<ScheduleSource>;
+  /** Loads the search for any service's timetable, on the server only. */
+  finder?: () => Promise<Finder>;
 }

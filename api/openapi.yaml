@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ticket Tracker API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Backend for an offline-first PWA that stores travel tickets (PDFs), their details, and cached
     timetables. Indian Railways (IRCTC) is the first provider. Other providers (other railways,
@@ -15,7 +15,8 @@ info:
       safe to retry.
     - **Few calls.** `GET /sync` returns all changes since a cursor in one call.
       `POST /schedules/lookup` returns the timetables of many services in one call, only those
-      the device lacks or has an older copy of.
+      the device lacks or has an older copy of. `GET /services` and `GET /places` let a person look
+      up any service's timetable; they need a network and are cached on the server for a day.
     - **Documents bypass the API.** PDFs are uploaded to and downloaded from object storage with
       short-lived presigned URLs, issued only to the owner.
     - **Retention.** `localPurgeOn` = travel date + 7 days (Asia/Kolkata calendar date). The device
@@ -490,6 +491,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScheduleLookupResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /services:
+    get:
+      tags: [Timetables]
+      operationId: findServices
+      summary: Find services by number or name, or between two places
+      description: |
+        Give `q` to match service numbers and names, or `from` and `to` (place codes) for the
+        services that run from one to the other. Results come from the provider's upstream source,
+        cached on the server for a day. `400` when the kind cannot be searched.
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Kind'
+        - name: q
+          in: query
+          description: A service number or part of a name. Not with `from` and `to`.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 60
+        - name: from
+          in: query
+          schema:
+            type: string
+            maxLength: 8
+        - name: to
+          in: query
+          schema:
+            type: string
+            maxLength: 8
+      responses:
+        '200':
+          description: Matching services, at most 50
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /places:
+    get:
+      tags: [Timetables]
+      operationId: findPlaces
+      summary: Find stations or airports by code or name
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Kind'
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 60
+      responses:
+        '200':
+          description: Matching places, at most 10
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceList'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1020,6 +1099,62 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ServiceNumber'
+
+    ServiceEnd:
+      type: object
+      required: [place, time, dayOffset]
+      properties:
+        place:
+          $ref: '#/components/schemas/Place'
+        time:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        dayOffset:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: Days after the service's start date
+
+    ServiceMatch:
+      type: object
+      required: [serviceNumber, serviceName]
+      properties:
+        serviceNumber:
+          $ref: '#/components/schemas/ServiceNumber'
+        serviceName:
+          type: string
+        runsOn:
+          type: array
+          description: Days the service leaves its origin
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: string
+            enum: [MON, TUE, WED, THU, FRI, SAT, SUN]
+        from:
+          $ref: '#/components/schemas/ServiceEnd'
+        to:
+          $ref: '#/components/schemas/ServiceEnd'
+
+    ServiceList:
+      type: object
+      required: [services]
+      properties:
+        services:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/ServiceMatch'
+
+    PlaceList:
+      type: object
+      required: [places]
+      properties:
+        places:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Place'
 
     Problem:
       type: object

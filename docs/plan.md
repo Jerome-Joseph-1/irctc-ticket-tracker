@@ -156,6 +156,12 @@ Runs on the device. The server never reads PDF content.
   local development and tests use a sample of train 12951.
 - The Ticket screen shows the traveller's stops, with all stops one tap away. The ticket's own
   departure and arrival stay as printed.
+- **Schedules tab.** Anyone can look up a train that is not on their tickets: by number or name
+  (`GET /services?q=`), or among the trains between two stations (`GET /services?from=&to=`, with
+  stations from `GET /places?q=`). Picking one fetches its timetable through
+  `POST /schedules/lookup`, so it is stored once for everyone. A provider offers this with a
+  `Finder`; RailRadar answers are cached on the server for a day. Searching needs a network; the
+  screen says so when it has none.
 
 ## 10. Reminders
 
@@ -226,13 +232,14 @@ Each item is one branch, merged into `main` when its checks pass.
 7. Calendar Day, 3 Days, Week and Year views (done, with the view switcher). Archive tab (done).
 8. Reminders (done): push subscriptions, settings, QStash scheduling, offline banner.
 9. Server retention cron, rate limits, error reporting with personal data scrubbed (done).
+10. Schedules tab (done): look up any train by number, name, or between two stations.
 
 **P2: later.**
-10. Native shells (Capacitor) if the web app is not enough.
-11. OCR for scanned tickets, more providers (flights, other railways), swipe to delete.
+11. Native shells (Capacitor) if the web app is not enough.
+12. OCR for scanned tickets, more providers (flights, other railways), swipe to delete.
 
 **P3: parked.**
-12. Share a PDF to the app. Android works through the manifest share target; iOS needs a native
+13. Share a PDF to the app. Android works through the manifest share target; iOS needs a native
     shell with a share extension, since an iOS web app cannot appear in the share sheet.
 
 ## 14. Open questions

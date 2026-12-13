@@ -197,6 +197,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find services by number or name, or between two places
+         * @description Give `q` to match service numbers and names, or `from` and `to` (place codes) for the
+         *     services that run from one to the other. Results come from the provider's upstream source,
+         *     cached on the server for a day. `400` when the kind cannot be searched.
+         */
+        get: operations["findServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find stations or airports by code or name */
+        get: operations["findPlaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/push/subscription": {
         parameters: {
             query?: never;
@@ -417,6 +456,26 @@ export interface components {
         ScheduleLookupResult: {
             schedules: components["schemas"]["Schedule"][];
             missing: components["schemas"]["ServiceNumber"][];
+        };
+        ServiceEnd: {
+            place: components["schemas"]["Place"];
+            time: string;
+            /** @description Days after the service's start date */
+            dayOffset: number;
+        };
+        ServiceMatch: {
+            serviceNumber: components["schemas"]["ServiceNumber"];
+            serviceName: string;
+            /** @description Days the service leaves its origin */
+            runsOn?: ("MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN")[];
+            from?: components["schemas"]["ServiceEnd"];
+            to?: components["schemas"]["ServiceEnd"];
+        };
+        ServiceList: {
+            services: components["schemas"]["ServiceMatch"][];
+        };
+        PlaceList: {
+            places: components["schemas"]["Place"][];
         };
         /** @description RFC 9457 problem details */
         Problem: {
@@ -915,6 +974,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduleLookupResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    findServices: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["Kind"];
+                /** @description A service number or part of a name. Not with `from` and `to`. */
+                q?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching services, at most 50 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    findPlaces: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["Kind"];
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching places, at most 10 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceList"];
                 };
             };
             400: components["responses"]["BadRequest"];

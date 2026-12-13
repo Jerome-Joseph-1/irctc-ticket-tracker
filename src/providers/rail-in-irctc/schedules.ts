@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { ScheduleSource, Timetable } from "../types";
 import sample from "./fixtures/railradar-12951.json";
 
-const DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
-const time = z.string().regex(/^\d\d:\d\d$/).optional();
+export const DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
+export const time = z.string().regex(/^\d\d:\d\d$/).optional();
 
 const response = z.object({
   data: z.object({

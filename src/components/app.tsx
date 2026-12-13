@@ -15,6 +15,7 @@ import { Settings } from "./settings";
 import { Sidebar } from "./sidebar";
 import { Ticket } from "./ticket";
 import { Trips } from "./trips";
+import { Lookup } from "./lookup";
 import { BigButton, Message, Splash, type Tab, TabBar } from "./ui";
 
 type Sheet = { mode: "add"; date?: string } | { mode: "edit"; id: string } | null;
@@ -90,7 +91,7 @@ export function App() {
     </>
   );
   const ticketView = (id: string, pane?: boolean) => (
-    <Ticket id={id} pane={pane} from={tab === "settings" ? "calendar" : tab} onBack={() => setTicket(null)} onEdit={() => setSheet({ mode: "edit", id })} />
+    <Ticket id={id} pane={pane} from={tab === "settings" || tab === "schedules" ? "calendar" : tab} onBack={() => setTicket(null)} onEdit={() => setSheet({ mode: "edit", id })} />
   );
 
   // Wide screens: a sidebar for the tabs, and a ticket opens in place of the tab (Trips shows it beside its list).
@@ -120,6 +121,7 @@ export function App() {
           ) : (
             <>
               {tab === "calendar" && <DesktopCalendar onOpen={open} onAdd={(date) => setSheet({ mode: "add", date })} />}
+              {tab === "schedules" && <Lookup desktop />}
               {tab === "archive" && <Archive onOpen={open} />}
               {tab === "settings" && <Settings user={user} onSignedOut={() => router.replace("/sign-in")} />}
             </>
@@ -133,9 +135,10 @@ export function App() {
     <div className="relative flex h-full flex-col overflow-hidden">
       {tab === "calendar" && <Calendar onOpen={open} onAdd={(date) => setSheet({ mode: "add", date })} />}
       {tab === "trips" && <Trips onOpen={open} />}
+      {tab === "schedules" && <Lookup desktop={false} />}
       {tab === "archive" && <Archive onOpen={open} />}
       {tab === "settings" && <Settings user={user} onSignedOut={() => router.replace("/sign-in")} />}
-      {tab !== "settings" && <NextTrip onOpen={open} />}
+      {tab !== "settings" && tab !== "schedules" && <NextTrip onOpen={open} />}
       <TabBar tab={tab} onTab={setTab} />
 
       <AnimatePresence>

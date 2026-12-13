@@ -13,4 +13,5 @@ export const irctc: Provider = {
   }),
   parse,
   schedules: () => import("./schedules").then((m) => m.railRadar),
+  finder: () => import("./finder").then((m) => m.finder()),
 };
