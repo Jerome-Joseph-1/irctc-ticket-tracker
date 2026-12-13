@@ -32,7 +32,7 @@ export function ScheduleCard({ booking }: { booking: LocalBooking }) {
   const shown = mine && !all ? stops.slice(board, leave + 1) : stops;
   const nextDay = mine ? shown.find((stop) => stop.dayOffset > stops[board].dayOffset) : undefined;
   return (
-    <section className="flex flex-col gap-2 rounded-2xl border border-separator bg-white px-5 py-[18px]">
+    <section className="flex flex-col gap-2 card px-5 py-[18px]">
       <div className="flex items-baseline justify-between">
         <h2 className="text-lg font-bold">Schedule</h2>
         <span className="text-[13px] text-secondary">Arr · Dep</span>

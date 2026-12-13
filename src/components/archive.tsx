@@ -62,8 +62,8 @@ export function Archive({ onOpen }: { onOpen: (id: string) => void }) {
           <div className="flex flex-col gap-4">
             {offlineNote}
             {!!groups.length && (
-              <div className="overflow-hidden rounded-2xl border border-separator bg-white">
-                <div className={`${columns} border-b border-separator py-3 text-xs font-bold tracking-wide text-secondary uppercase`}>
+              <div className="overflow-hidden card">
+                <div className={`${columns} border-b border-separator py-3 text-[13px] font-semibold text-secondary`}>
                   <span>Date</span>
                   <span>Route</span>
                   <span>Train</span>
@@ -74,9 +74,9 @@ export function Archive({ onOpen }: { onOpen: (id: string) => void }) {
                 </div>
                 {groups.map((group) => (
                   <section key={group.title}>
-                    <h2 className="border-b border-separator bg-[#fafafb] px-5 pt-[18px] pb-2 text-[13px] font-bold tracking-wide text-secondary uppercase">{group.title}</h2>
+                    <h2 className="px-5 pt-4 pb-1 text-[17px] font-bold">{group.title}</h2>
                     {group.items.map((b) => (
-                      <button key={b.id} onClick={() => onOpen(b.id)} className={`${columns} min-h-14 w-full border-b border-separator text-left text-[15px] last:border-b-0 hover:bg-[#f7f7fa]`}>
+                      <button key={b.id} onClick={() => onOpen(b.id)} className={`${columns} min-h-14 w-full border-b border-separator text-left text-[15px] last:border-b-0 hover:bg-[#f7f7fa] hover:filter-none!`}>
                         <span>
                           <span className="font-bold">{format(parseISO(b.travelDate!), "d MMM")}</span> <span className="text-secondary">{format(parseISO(b.travelDate!), "EEE")}</span>
                         </span>

@@ -37,7 +37,7 @@ function inFilters(b: LocalBooking, f: Filters, today: string) {
 }
 
 const chip = (on: boolean) =>
-  `flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold whitespace-nowrap lg:h-8 lg:px-3 lg:text-sm ${on ? "bg-label text-white" : "bg-white text-label lg:border lg:border-separator"}`;
+  `flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold whitespace-nowrap lg:h-8 lg:px-3 lg:text-sm ${on ? "bg-label text-white" : "bg-white text-label"}`;
 
 function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
   return (
@@ -154,7 +154,7 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
     const current = found.some((b) => b.id === selected) ? selected! : found[0]?.id;
     return (
       <div className="flex min-h-0 flex-1">
-        <section aria-label="Trips" className="flex w-[320px] shrink-0 flex-col border-r xl:w-[400px] border-separator bg-white">
+        <section aria-label="Trips" className="flex w-[320px] shrink-0 flex-col border-r border-separator xl:w-[400px]">
           <div className="flex flex-col gap-3 px-5 pt-5 pb-3">
             <h1 className="text-[28px] font-extrabold tracking-tight">Trips</h1>
             {search}
@@ -162,8 +162,8 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
             {groups.map((group) => (
-              <section key={group.title}>
-                <h2 className="px-2 pt-3.5 pb-1.5 text-[13px] font-bold tracking-wide text-secondary uppercase">{group.title}</h2>
+              <section key={group.title} className="flex flex-col gap-2">
+                <h2 className="px-2 pt-4 pb-2 text-[17px] font-bold">{group.title}</h2>
                 {group.items.map((b) => {
                   const date = b.travelDate ? parseISO(b.travelDate) : null;
                   const past = Boolean(b.travelDate && b.travelDate < today);
@@ -173,7 +173,7 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
                       key={b.id}
                       onClick={() => onOpen(b.id)}
                       aria-current={b.id === current ? "true" : undefined}
-                      className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left ${b.id === current ? "bg-[#e6f0fc]" : "hover:bg-[#f7f7fa]"}`}
+                      className={`card flex w-full items-center gap-3 px-3 py-3 text-left transition-shadow duration-200 hover:filter-none! ${b.id === current ? "shadow-[0_0_0_2px_var(--color-link)]!" : ""}`}
                     >
                       <span className="flex w-11 shrink-0 flex-col items-center">
                         <span className={`text-[11px] font-bold uppercase ${b.travelDate === today ? "text-today" : "text-secondary"}`}>{date ? format(date, "EEE") : "—"}</span>
@@ -185,6 +185,7 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
                           {[waiting && statusWord(b), b.serviceNumber, b.departureTime].filter(Boolean).join(" · ") || "No details yet"}
                         </span>
                       </span>
+                      <span role="img" aria-label={past ? "Past trip" : isConfirmed(b) ? "Confirmed" : "Waiting"} className="mr-1 size-2.5 shrink-0 rounded-full" style={{ background: tone(b, today).dot }} />
                     </button>
                   );
                 })}

@@ -26,7 +26,7 @@ function NextTripCard({ onOpen }: { onOpen: (id: string) => void }) {
     <button
       onClick={() => onOpen(b.id)}
       aria-label={`Next trip: ${routeLabel(b)}, ${format(date, "EEEE d MMMM")}`}
-      className="flex items-center gap-3 rounded-2xl border border-separator bg-white p-3 text-left transition-[translate,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(0,0,0,0.07)]"
+      className="flex items-center gap-3 card p-3 text-left transition-[translate,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(0,0,0,0.07)]"
     >
       <span className="flex w-11 shrink-0 flex-col items-center rounded-xl bg-brand-soft py-1.5 text-brand-text">
         <span className="text-[11px] font-semibold uppercase">{format(date, "EEE")}</span>

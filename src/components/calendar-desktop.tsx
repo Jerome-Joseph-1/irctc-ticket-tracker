@@ -27,7 +27,7 @@ async function openTicket(b: LocalBooking) {
 function TripCard({ b, today, onOpen }: { b: LocalBooking; today: string; onOpen: (id: string) => void }) {
   const t = tone(b, today);
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-separator bg-white p-[18px]">
+    <div className="card flex flex-col gap-4 p-5">
       <div className="flex items-center gap-2.5">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px]" style={{ background: t.bg, color: t.fg }}>
           <Icon d={paths.train} size={22} />
@@ -86,7 +86,7 @@ function ShortCard({ b, today, onExpand, onOpen }: { b: LocalBooking; today: str
   const people = b.travellers ?? [];
   const waiting = !isConfirmed(b);
   return (
-    <div className="flex flex-col gap-2 rounded-[14px] border border-separator bg-white px-4 py-3">
+    <div className="card flex flex-col gap-2 px-4 py-3.5">
       <button onClick={onExpand} aria-label={`Show ${routeLabel(b)}`} className="grid grid-cols-[64px_1fr] gap-3 text-left hover:filter-none!">
         <span className="flex flex-col gap-0.5 border-r-[3px] pr-2.5" style={{ borderColor: t.dot }}>
           <span className="text-lg font-extrabold tabular-nums">{b.departureTime ?? "—"}</span>
@@ -127,7 +127,8 @@ function DayPanel({ day, items, focus, upcoming, today, onOpen, onAdd }: {
   onAdd: (date?: string) => void;
 }) {
   const [expanded, setExpanded] = useState(() => Math.max(0, items.findIndex((b) => b.id === focus)));
-  const label = items.length > 1 ? `${items.length} trips` : day === today ? "Today" : day === plusDays(today, 1) ? "Tomorrow" : day === plusDays(today, -1) ? "Yesterday" : format(parseISO(day), "yyyy");
+  const relative = day === today ? "Today" : day === plusDays(today, 1) ? "Tomorrow" : day === plusDays(today, -1) ? "Yesterday" : null;
+  const label = [relative, items.length ? `${items.length} trip${items.length > 1 ? "s" : ""}` : "No trips"].filter(Boolean).join(" · ");
   const only = items.length === 1 ? items[0] : null;
   const offline = useHasFile(only?.document?.sha256);
   return (
@@ -139,8 +140,8 @@ function DayPanel({ day, items, focus, upcoming, today, onOpen, onAdd }: {
       className="flex w-[300px] shrink-0 flex-col gap-3.5 overflow-y-auto pb-1 xl:w-[340px]"
     >
       <div className="flex flex-col gap-0.5">
-        <span className="text-[13px] font-bold tracking-wide text-secondary uppercase">{label}</span>
         <h2 className="text-[22px] font-extrabold">{format(parseISO(day), "EEEE, d MMMM")}</h2>
+        <span className="text-[15px] text-secondary">{label}</span>
       </div>
       {items.map((b, i) => (
         <motion.div key={b.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.04 * i, ease: "easeOut" }}>
@@ -158,7 +159,7 @@ function DayPanel({ day, items, focus, upcoming, today, onOpen, onAdd }: {
         </span>
       )}
       {!items.length && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-separator bg-white p-[18px]">
+        <div className="card flex flex-col gap-3 p-5">
           <span className="text-[15px] text-secondary">No tickets this day</span>
           {day >= today && (
             <button onClick={() => onAdd(day)} className="h-[42px] rounded-xl bg-grouped text-[15px] font-semibold text-link">
@@ -171,7 +172,7 @@ function DayPanel({ day, items, focus, upcoming, today, onOpen, onAdd }: {
         <div className="mt-2 flex flex-col gap-2">
           <h3 className="text-[15px] font-bold text-secondary">Coming up</h3>
           {upcoming.map((b) => (
-            <button key={b.id} onClick={() => onOpen(b.id)} className="flex items-center gap-3 rounded-xl border border-separator bg-white px-3 py-2.5 text-left">
+            <button key={b.id} onClick={() => onOpen(b.id)} className="card flex items-center gap-3 px-3 py-2.5 text-left">
               <span className="flex w-10 flex-col items-center">
                 <span className="text-[11px] font-bold text-secondary uppercase">{format(parseISO(b.travelDate!), "EEE")}</span>
                 <span className="text-lg font-extrabold">{format(parseISO(b.travelDate!), "d")}</span>
@@ -245,7 +246,7 @@ function TimeGrid({ days, byDay, arrivals, today, onOpen }: {
   };
 
   return (
-    <div className="mx-7 mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-separator bg-white">
+    <div className="card mx-7 mb-6 flex min-h-0 flex-1 flex-col overflow-hidden">
       <div style={grid} className="grid border-b border-separator">
         <span />
         {days.map((day) => {
@@ -380,15 +381,15 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
       >
       {view === "Month" && (
         <div className="flex min-h-0 flex-1 gap-6 px-7 pb-6">
-          <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-separator bg-white">
-            <div className="grid grid-cols-7 border-b border-separator">
+          <div className="card flex min-w-0 flex-1 flex-col overflow-hidden p-2">
+            <div className="grid grid-cols-7">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-                <span key={d} className="px-2.5 py-2 text-xs font-bold tracking-wide text-secondary uppercase">
+                <span key={d} className="px-3 pt-1.5 pb-2 text-[13px] font-semibold text-secondary">
                   {d}
                 </span>
               ))}
             </div>
-            <div className="-mr-px -mb-px grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
+            <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 gap-1">
               {days.map((day) => {
                 const inMonth = day.slice(0, 7) === format(month, "yyyy-MM");
                 const trips = [...(byDay.get(day) ?? []).map((b) => ({ b, arriving: false })), ...(arrivals.get(day) ?? []).map((b) => ({ b, arriving: true }))].sort(
@@ -401,7 +402,7 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                   <div
                     key={day}
                     onClick={() => pick(day)}
-                    className={`flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden border-r border-b border-separator p-1.5 transition-colors duration-200 ${isSelected ? "bg-[#f4f8fe]" : inMonth ? "bg-white hover:bg-[#fafafc]" : "bg-[#fafafb]"}`}
+                    className={`@container flex min-h-0 min-w-0 cursor-pointer flex-col gap-1 overflow-hidden rounded-xl p-1 xl:p-1.5 transition-colors duration-200 ${isSelected ? "bg-[#eef4fd]" : "hover:bg-grouped"}`}
                   >
                     <button
                       onClick={(e) => {
@@ -410,8 +411,8 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                       }}
                       aria-label={`${format(parseISO(day), "EEEE d MMMM yyyy")}${trips.length ? `, ${trips.length} trip${trips.length > 1 ? "s" : ""}` : ""}`}
                       aria-pressed={isSelected}
-                      className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm transition-colors duration-200 ${
-                        isToday ? "bg-today font-extrabold text-white" : isSelected ? "bg-label font-extrabold text-white" : trips.length ? "font-extrabold" : inMonth ? "font-medium" : "text-[#aeaeb2]"
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[17px] tabular-nums transition-colors duration-200 hover:filter-none! ${
+                        isToday ? "bg-today font-bold text-white" : isSelected ? "bg-label font-bold text-white" : !inMonth ? "text-[#c7c7cc]" : trips.length ? "font-bold" : ""
                       }`}
                     >
                       {format(parseISO(day), "d")}
@@ -425,11 +426,13 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                             e.stopPropagation();
                             pick(arriving ? b.travelDate! : day, b.id);
                           }}
-                          style={{ background: arriving ? (isConfirmed(b) ? "#f1faf4" : "#fff6ea") : t.bg, color: t.fg }}
-                          className={`truncate rounded-md px-1 py-1 text-left text-xs font-semibold transition-[filter,box-shadow] duration-150 hover:brightness-95 xl:px-2 ${focus === b.id && !arriving && day === selected ? "shadow-[inset_0_0_0_1.5px_currentColor]" : ""}`}
+                          title={arriving ? `Arrives ${placeName(b.destination)}` : routeLabel(b)}
+                          style={{ background: arriving ? "transparent" : t.bg, color: t.fg }}
+                          className={`flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left text-[13px] @[90px]:px-2 transition-[filter,box-shadow] duration-150 ${focus === b.id && !arriving && day === selected ? "shadow-[inset_0_0_0_1.5px_currentColor]" : ""}`}
                         >
-                          <span className="font-extrabold tabular-nums">{arriving ? b.arrivalTime : b.departureTime}</span>{" "}
-                          <span className="max-xl:hidden">{arriving ? `Arrives ${placeName(b.destination)}` : routeLabel(b)}</span>
+                          <span className={`hidden size-1.5 shrink-0 rounded-full @[90px]:block ${arriving ? "ring-[1.5px] ring-current" : ""}`} style={{ background: arriving ? "transparent" : t.dot }} />
+                          <span className="font-semibold tabular-nums">{arriving ? b.arrivalTime : b.departureTime}</span>
+                          <span className="hidden truncate @[150px]:inline">{arriving ? `Arrives ${placeName(b.destination)}` : routeLabel(b)}</span>
                         </button>
                       );
                     })}
@@ -439,7 +442,8 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                           e.stopPropagation();
                           pick(day);
                         }}
-                        className="px-2 text-left text-xs font-bold text-link">
+                        className="px-2 text-left text-[13px] font-semibold text-link"
+                      >
                         +{trips.length - shown.length} more
                       </button>
                     )}

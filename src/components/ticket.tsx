@@ -22,8 +22,8 @@ function Field({ label, value, big, sub }: { label: string; value: string; big?:
 }
 
 const fact = "flex min-w-0 flex-col gap-0.5";
-const factLabel = "text-xs font-bold tracking-wide text-secondary uppercase";
-const panel = "rounded-2xl border border-separator bg-white";
+const factLabel = "text-[13px] text-secondary";
+const panel = "card";
 
 /**
  * `from` names the screen Back returns to: the calendar back button shows the trip's month, like iOS Calendar.
@@ -61,7 +61,7 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
     const buttons = (
       <>
         <span className="flex-1" />
-        <button onClick={onEdit} className="flex h-10 shrink-0 items-center rounded-xl border border-separator bg-white px-4 text-[15px] font-semibold">
+        <button onClick={onEdit} className="flex h-10 shrink-0 items-center rounded-xl bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,0.06)] text-[15px] font-semibold">
           Edit
         </button>
         {sha && (

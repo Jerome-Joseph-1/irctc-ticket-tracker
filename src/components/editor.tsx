@@ -424,7 +424,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved, desktop }: {
                 </button>
               </div>
               {rows.length > 0 && (
-                <div className={`${passengerColumns} text-xs font-bold tracking-wide text-secondary uppercase`}>
+                <div className={`${passengerColumns} text-[13px] font-semibold text-secondary`}>
                   <span>Name</span>
                   <span>Age</span>
                   <span>Sex</span>
