@@ -165,10 +165,10 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
     return (
       <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-[#1c1c1e]/35" />
+          <Dialog.Overlay className="fixed inset-0 z-40 animate-fade bg-[#1c1c1e]/35" />
           <Dialog.Content
             aria-describedby={undefined}
-            className={`fixed top-1/2 left-1/2 z-40 flex max-h-[calc(100%-64px)] w-[calc(100%-64px)] -translate-1/2 flex-col rounded-[20px] bg-white shadow-[0_24px_60px_rgba(0,0,0,0.25)] outline-none ${draft ? "max-w-[920px]" : "max-w-[560px] gap-5 p-6"}`}
+            className={`fixed top-1/2 left-1/2 z-40 flex max-h-[calc(100%-64px)] w-[calc(100%-64px)] -translate-1/2 animate-pop flex-col rounded-[20px] bg-white shadow-[0_24px_60px_rgba(0,0,0,0.25)] outline-none ${draft ? "max-w-[920px]" : "max-w-[560px] gap-5 p-6"}`}
           >
             {fileInput}
             {draft ? (

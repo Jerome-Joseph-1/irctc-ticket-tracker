@@ -194,7 +194,11 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
           </div>
         </section>
         <section aria-label="Selected trip" className="flex min-w-0 flex-1 flex-col">
-          {current && detail?.(current)}
+          {current && (
+            <motion.div key={current} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22, ease: "easeOut" }} className="flex min-h-0 flex-1 flex-col">
+              {detail?.(current)}
+            </motion.div>
+          )}
         </section>
         {sheetView}
       </div>

@@ -106,7 +106,13 @@ export function App() {
           onAdd={() => setSheet({ mode: "add" })}
           onOpen={open}
         />
-        <main className="relative flex min-w-0 flex-1 flex-col">
+        <motion.main
+          key={tab === "trips" ? tab : `${tab}:${ticket}`}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: "easeOut" }}
+          className="relative flex min-w-0 flex-1 flex-col"
+        >
           {tab === "trips" ? (
             <Trips onOpen={open} selected={ticket} detail={(id) => ticketView(id, true)} />
           ) : ticket ? (
@@ -118,7 +124,7 @@ export function App() {
               {tab === "settings" && <Settings user={user} onSignedOut={() => router.replace("/sign-in")} />}
             </>
           )}
-        </main>
+        </motion.main>
         {sheets}
       </div>
     );

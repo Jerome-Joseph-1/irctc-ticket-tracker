@@ -8,13 +8,6 @@ import { useBookings, useNow, useSyncStatus } from "@/lib/client/hooks";
 import { instantInIndia, plusDays, todayInIndia } from "@/lib/dates";
 import { Icon, type Tab, paths, tabs } from "./ui";
 
-/** "Today", "Tomorrow", "Wed 16 Dec". */
-function whenLabel(date: string, today: string) {
-  if (date === today) return "Today";
-  if (date === plusDays(today, 1)) return "Tomorrow";
-  return format(parseISO(date), "EEE d MMM");
-}
-
 /** The next trip that has not left yet, from this device's store. */
 function NextTripCard({ onOpen }: { onOpen: (id: string) => void }) {
   const bookings = useBookings();
@@ -27,19 +20,22 @@ function NextTripCard({ onOpen }: { onOpen: (id: string) => void }) {
   const people = b.travellers ?? [];
   const status = seatLabel(people[0]?.currentStatus ?? people[0]?.bookingStatus);
   const seat = status.split(" · ")[1] ?? status;
+  const date = parseISO(b.travelDate);
+  const soon = b.travelDate === today ? "Today" : b.travelDate === plusDays(today, 1) ? "Tomorrow" : null;
   return (
     <button
       onClick={() => onOpen(b.id)}
-      className="flex flex-col gap-1.5 rounded-[14px] border border-separator bg-white p-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+      aria-label={`Next trip: ${routeLabel(b)}, ${format(date, "EEEE d MMMM")}`}
+      className="flex items-center gap-3 rounded-2xl border border-separator bg-white p-3 text-left transition-[translate,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(0,0,0,0.07)]"
     >
-      <span className="text-xs font-bold tracking-wide text-brand-text uppercase">Next trip · {whenLabel(b.travelDate, today)}</span>
-      <span className="text-[15px] font-bold">{routeLabel(b)}</span>
-      <span className="text-[13px] text-secondary tabular-nums">
-        {[format(parseISO(b.travelDate), "EEE d MMM"), b.departureTime, b.serviceNumber].filter(Boolean).join(" · ")}
+      <span className="flex w-11 shrink-0 flex-col items-center rounded-xl bg-brand-soft py-1.5 text-brand-text">
+        <span className="text-[11px] font-semibold uppercase">{format(date, "EEE")}</span>
+        <span className="text-lg leading-none! font-bold">{format(date, "d")}</span>
       </span>
-      {(seat || people.length > 1) && (
-        <span className="text-[13px] text-secondary">{[seat, people.length > 1 && `${people.length} passengers`].filter(Boolean).join(" · ")}</span>
-      )}
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="line-clamp-2 text-sm font-semibold">{routeLabel(b)}</span>
+        <span className="truncate text-[13px] text-secondary tabular-nums">{[soon, b.departureTime, seat].filter(Boolean).join(" · ")}</span>
+      </span>
     </button>
   );
 }

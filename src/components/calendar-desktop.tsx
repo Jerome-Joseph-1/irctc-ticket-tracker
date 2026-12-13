@@ -2,6 +2,7 @@
 
 import { TZDate } from "@date-fns/tz";
 import { addDays, addMonths, format, parseISO, startOfMonth, startOfWeek } from "date-fns";
+import { motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { LocalBooking } from "@/lib/client/db";
@@ -115,31 +116,41 @@ function ShortCard({ b, today, onExpand, onOpen }: { b: LocalBooking; today: str
   );
 }
 
-function DayPanel({ day, items, upcoming, today, onOpen, onAdd }: {
+/** The picked day: its trips, with `focus` (else the first) shown in full. */
+function DayPanel({ day, items, focus, upcoming, today, onOpen, onAdd }: {
   day: string;
   items: LocalBooking[];
+  focus: string | null;
   upcoming: LocalBooking[];
   today: string;
   onOpen: (id: string) => void;
   onAdd: (date?: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(0);
+  const [expanded, setExpanded] = useState(() => Math.max(0, items.findIndex((b) => b.id === focus)));
   const label = items.length > 1 ? `${items.length} trips` : day === today ? "Today" : day === plusDays(today, 1) ? "Tomorrow" : day === plusDays(today, -1) ? "Yesterday" : format(parseISO(day), "yyyy");
   const only = items.length === 1 ? items[0] : null;
   const offline = useHasFile(only?.document?.sha256);
   return (
-    <section aria-label={format(parseISO(day), "EEEE d MMMM")} className="flex w-[300px] shrink-0 flex-col gap-3.5 xl:w-[340px] overflow-y-auto pb-1">
+    <motion.section
+      initial={{ opacity: 0, x: 12 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.22, ease: "easeOut" }}
+      aria-label={format(parseISO(day), "EEEE d MMMM")}
+      className="flex w-[300px] shrink-0 flex-col gap-3.5 overflow-y-auto pb-1 xl:w-[340px]"
+    >
       <div className="flex flex-col gap-0.5">
         <span className="text-[13px] font-bold tracking-wide text-secondary uppercase">{label}</span>
         <h2 className="text-[22px] font-extrabold">{format(parseISO(day), "EEEE, d MMMM")}</h2>
       </div>
-      {items.map((b, i) =>
-        items.length === 1 || i === expanded ? (
-          <TripCard key={b.id} b={b} today={today} onOpen={onOpen} />
-        ) : (
-          <ShortCard key={b.id} b={b} today={today} onExpand={() => setExpanded(i)} onOpen={onOpen} />
-        ),
-      )}
+      {items.map((b, i) => (
+        <motion.div key={b.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, delay: 0.04 * i, ease: "easeOut" }}>
+          {items.length === 1 || i === expanded ? (
+            <TripCard b={b} today={today} onOpen={onOpen} />
+          ) : (
+            <ShortCard b={b} today={today} onExpand={() => setExpanded(i)} onOpen={onOpen} />
+          )}
+        </motion.div>
+      ))}
       {only?.reference && (
         <span className="px-1 text-[13px] text-secondary">
           PNR {pnrLabel(only.reference)}
@@ -175,7 +186,7 @@ function DayPanel({ day, items, upcoming, today, onOpen, onAdd }: {
           ))}
         </div>
       )}
-    </section>
+    </motion.section>
   );
 }
 
@@ -291,6 +302,12 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
   const [selected, setSelected] = useState(today);
   const [todaySignal, setTodaySignal] = useState(0);
   const [from, setFrom] = useState(today);
+  /** The trip clicked in the grid, shown in full in the day panel. */
+  const [focus, setFocus] = useState<string | null>(null);
+  const pick = (day: string, id: string | null = null) => {
+    setSelected(day);
+    setFocus(id);
+  };
 
   /** Trips that arrive on a later day show there too. */
   const arrivals = useMemo(() => {
@@ -314,7 +331,7 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
   const step = (by: number) => (columns ? setFrom(plusDays(from, by * columns)) : setMonth(addMonths(month, by)));
   const goToday = () => {
     setMonth(startOfMonth(parseISO(today)));
-    setSelected(today);
+    pick(today);
     setFrom(today);
     setTodaySignal(todaySignal + 1);
   };
@@ -354,6 +371,13 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
         </div>
       </header>
 
+      <motion.div
+        key={`${view}:${columns ? shown[0] : format(month, "yyyy-MM")}`}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: "easeOut" }}
+        className="flex min-h-0 flex-1 flex-col"
+      >
       {view === "Month" && (
         <div className="flex min-h-0 flex-1 gap-6 px-7 pb-6">
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-separator bg-white">
@@ -376,14 +400,17 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                 return (
                   <div
                     key={day}
-                    onClick={() => setSelected(day)}
-                    className={`flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden border-r border-b border-separator p-1.5 ${isSelected ? "bg-[#f4f8fe]" : inMonth ? "bg-white hover:bg-[#fafafc]" : "bg-[#fafafb]"}`}
+                    onClick={() => pick(day)}
+                    className={`flex min-h-0 min-w-0 flex-col gap-1 overflow-hidden border-r border-b border-separator p-1.5 transition-colors duration-200 ${isSelected ? "bg-[#f4f8fe]" : inMonth ? "bg-white hover:bg-[#fafafc]" : "bg-[#fafafb]"}`}
                   >
                     <button
-                      onClick={() => setSelected(day)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        pick(day);
+                      }}
                       aria-label={`${format(parseISO(day), "EEEE d MMMM yyyy")}${trips.length ? `, ${trips.length} trip${trips.length > 1 ? "s" : ""}` : ""}`}
                       aria-pressed={isSelected}
-                      className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm ${
+                      className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm transition-colors duration-200 ${
                         isToday ? "bg-today font-extrabold text-white" : isSelected ? "bg-label font-extrabold text-white" : trips.length ? "font-extrabold" : inMonth ? "font-medium" : "text-[#aeaeb2]"
                       }`}
                     >
@@ -396,10 +423,10 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                           key={`${b.id}${arriving}`}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onOpen(b.id);
+                            pick(arriving ? b.travelDate! : day, b.id);
                           }}
                           style={{ background: arriving ? (isConfirmed(b) ? "#f1faf4" : "#fff6ea") : t.bg, color: t.fg }}
-                          className="truncate rounded-md px-1 py-1 text-left text-xs font-semibold xl:px-2"
+                          className={`truncate rounded-md px-1 py-1 text-left text-xs font-semibold transition-[filter,box-shadow] duration-150 hover:brightness-95 xl:px-2 ${focus === b.id && !arriving && day === selected ? "shadow-[inset_0_0_0_1.5px_currentColor]" : ""}`}
                         >
                           <span className="font-extrabold tabular-nums">{arriving ? b.arrivalTime : b.departureTime}</span>{" "}
                           <span className="max-xl:hidden">{arriving ? `Arrives ${placeName(b.destination)}` : routeLabel(b)}</span>
@@ -407,7 +434,12 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                       );
                     })}
                     {trips.length > shown.length && (
-                      <button onClick={() => setSelected(day)} className="px-2 text-left text-xs font-bold text-link">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          pick(day);
+                        }}
+                        className="px-2 text-left text-xs font-bold text-link">
                         +{trips.length - shown.length} more
                       </button>
                     )}
@@ -416,7 +448,7 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
               })}
             </div>
           </div>
-          <DayPanel key={selected} day={selected} items={items} upcoming={upcoming} today={today} onOpen={onOpen} onAdd={onAdd} />
+          <DayPanel key={`${selected}:${focus}`} day={selected} items={items} focus={focus} upcoming={upcoming} today={today} onOpen={onOpen} onAdd={onAdd} />
         </div>
       )}
       {!!columns && <TimeGrid days={shown} byDay={byDay} arrivals={arrivals} today={today} onOpen={onOpen} />}
@@ -433,6 +465,7 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
             }}
           />
       )}
+      </motion.div>
     </div>
   );
 }
