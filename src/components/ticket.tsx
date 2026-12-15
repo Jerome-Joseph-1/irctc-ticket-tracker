@@ -4,8 +4,8 @@ import { format, parseISO } from "date-fns";
 import { useLiveQuery } from "dexie-react-hooks";
 import { toast } from "sonner";
 import { db } from "@/lib/client/db";
-import { dayLabel, duration, isConfirmed, statusWord, personName, placeName, pnrLabel, routeLabel, seatLabel } from "@/lib/client/format";
-import { useBooking, useDesktop, useHasFile } from "@/lib/client/hooks";
+import { dayLabel, dayWord, duration, isConfirmed, leavesIn, personName, placeName, pnrLabel, routeLabel, seatLabel } from "@/lib/client/format";
+import { useBooking, useDesktop, useHasFile, useNow } from "@/lib/client/hooks";
 import { openPdf } from "@/lib/client/platform";
 import { plusDays, todayInIndia } from "@/lib/dates";
 import { Schedule, ScheduleCard, useStops } from "./schedule";
@@ -23,19 +23,19 @@ function Field({ label, value, big, sub }: { label: string; value: string; big?:
 
 const fact = "flex min-w-0 flex-col gap-0.5";
 const factLabel = "text-[13px] text-secondary";
-const panel = "card";
 
 /**
  * `from` names the screen Back returns to: the calendar back button shows the trip's month, like iOS Calendar.
- * On wide screens `pane` drops the Back button, for the ticket beside the Trips list.
+ * On wide screens the ticket fills the side panel, and Back closes it.
  */
-export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; from: "calendar" | "trips" | "archive"; pane?: boolean; onBack: () => void; onEdit: () => void }) {
+export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "calendar" | "trips" | "archive"; onBack: () => void; onEdit: () => void }) {
   const booking = useBooking(id);
   const sha = booking?.document?.sha256;
   const onDevice = useHasFile(sha);
   const uploading = useLiveQuery(() => db.outbox.where("bookingId").equals(id).filter((op) => op.type === "upload").count(), [id]);
   const desktop = useDesktop();
   const stops = useStops(booking);
+  const now = useNow();
   if (!booking) return null;
 
   const from = booking.boardingAt ?? booking.origin;
@@ -51,185 +51,116 @@ export function Ticket({ id, from: tab, pane, onBack, onEdit }: { id: string; fr
   const backLabel = tab === "trips" ? "Trips" : tab === "archive" ? "Archive" : booking.travelDate ? format(parseISO(booking.travelDate), "MMMM") : "Calendar";
 
   if (desktop) {
-    const today = todayInIndia();
-    const when = booking.travelDate === today ? "Today" : booking.travelDate === plusDays(today, 1) ? "Tomorrow" : null;
     const people = booking.travellers ?? [];
-    const statusOf = (t: (typeof people)[number]) => t.currentStatus ?? t.bookingStatus;
-    const seatOf = (t: (typeof people)[number]) => seatLabel(statusOf(t)).split(" · ")[1] ?? seatLabel(statusOf(t));
-    const ageOf = (t: (typeof people)[number]) => [t.age, t.gender].filter((v) => v !== null && v !== undefined).join(" · ");
-    const date = booking.travelDate && format(parseISO(booking.travelDate), "EEE, d MMM");
-    const buttons = (
-      <>
-        <span className="flex-1" />
-        <button onClick={onEdit} className="flex h-10 shrink-0 items-center rounded-xl bg-white px-4 shadow-[0_1px_2px_rgba(0,0,0,0.06)] text-[15px] font-semibold">
-          Edit
-        </button>
-        {sha && (
-          <button
-            onClick={open}
-            className="flex h-10 shrink-0 items-center gap-2 rounded-xl bg-link px-[18px] text-[15px] font-bold text-white shadow-[0_4px_0_var(--color-link-edge)] transition-[translate,box-shadow] duration-75 active:translate-y-1 active:shadow-none"
-          >
-            <Icon d={paths.pdf} size={18} />
-            Open Ticket
-          </button>
-        )}
-      </>
-    );
-    const facts = (list: [string, string | null | undefined, boolean?][]) => (
-      <div className="grid grid-cols-[repeat(4,minmax(max-content,1fr))] gap-4 border-t border-separator pt-[18px]">
-        {list.map(([label, value, attention]) => (
-          <div key={label} className={fact}>
-            <span className={factLabel}>{label}</span>
-            <span className={`text-[17px] font-semibold whitespace-nowrap tabular-nums ${attention ? "text-attention-text" : ""}`}>{value || "—"}</span>
-          </div>
-        ))}
-      </div>
-    );
-
-    // Beside the Trips list: the trip at a glance, with its schedule.
-    if (pane)
-      return (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <header className="flex items-center gap-3 px-7 pt-5 pb-3">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-sm text-secondary">{[date, booking.serviceNumber].filter(Boolean).join(" · ")}</span>
-              <h2 className="text-[22px] font-extrabold tracking-tight xl:text-[26px]">{routeLabel(booking)}</h2>
-            </div>
-            {buttons}
-          </header>
-          <div className="@container min-h-0 flex-1 overflow-y-auto px-7 pt-2 pb-7">
-            <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]">
-              <div className="flex flex-col gap-5">
-                <section className={`${panel} flex flex-col gap-5 px-6 py-[22px]`}>
-                  <div className="grid grid-cols-[auto_1fr_auto] items-center gap-5">
-                    <div className={fact}>
-                      <span className="text-4xl font-extrabold tracking-tight tabular-nums">{booking.departureTime ?? "—"}</span>
-                      <span className="text-[15px] font-semibold">{placeName(from)}</span>
-                    </div>
-                    <span className="h-0.5 bg-[#bfe6cc]" />
-                    <div className={`${fact} text-right`}>
-                      <span className="text-4xl font-extrabold tracking-tight tabular-nums">{booking.arrivalTime ?? "—"}</span>
-                      <span className="text-[15px] font-semibold">{placeName(booking.destination)}</span>
-                    </div>
-                  </div>
-                  {facts([
-                    ["Train", booking.serviceNumber],
-                    ["Class", booking.travelClass],
-                    ["PNR", booking.reference && pnrLabel(booking.reference)],
-                    ["Status", people.length ? statusWord(booking) : null, !isConfirmed(booking)],
-                  ])}
-                </section>
-                {!!people.length && (
-                  <section className={`${panel} flex flex-col px-5 py-[18px]`}>
-                    <h3 className="mb-2 text-lg font-bold">Passengers</h3>
-                    {people.map((t, i) => (
-                      <div key={i} className="grid min-h-[46px] grid-cols-[1.4fr_0.8fr_1fr] items-center border-t border-separator text-[15px]">
-                        <span className="truncate font-semibold">{personName(t.name) || `Passenger ${i + 1}`}</span>
-                        <span className="text-secondary">{ageOf(t)}</span>
-                        <span>{seatOf(t)}</span>
-                      </div>
-                    ))}
-                  </section>
-                )}
-              </div>
-              <ScheduleCard booking={booking} />
-            </div>
-          </div>
-        </div>
-      );
-
-    const took = [duration(booking), stops?.mine && `${stops.leave - stops.board - 1} stops`].filter(Boolean).join(" · ");
+    const today = todayInIndia();
+    const soon = booking.travelDate === today || booking.travelDate === plusDays(today, 1);
+    const when = booking.travelDate ? [dayWord(booking.travelDate, today), leavesIn(booking, now, today)].filter(Boolean).join(" · ") : "Needs a date";
+    const copyPnr = async () => {
+      await navigator.clipboard.writeText(booking.reference!);
+      toast("PNR copied");
+    };
+    const soft = "flex h-[42px] shrink-0 items-center gap-1.5 rounded-sm bg-white px-4 text-[15px] font-semibold shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.06)]";
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <header className="flex flex-col gap-2 px-7 pt-5 pb-2">
-          <button onClick={onBack} className="flex w-fit items-center gap-1 text-[15px] font-semibold text-link">
-            <Icon d={paths.back} size={16} width={2.6} />
-            {backLabel}
-          </button>
-          <div className="flex items-center gap-3">
-            <h1 className="min-w-0 text-[30px] font-extrabold tracking-tight">{routeLabel(booking)}</h1>
-            {when && <span className="shrink-0 rounded-[10px] bg-brand-soft px-2.5 py-1 text-[13px] font-bold text-brand-text">{when}</span>}
-            {buttons}
+        <header className="relative z-10 flex flex-col gap-3.5 border-b border-black/6 bg-white px-6 pt-[18px] pb-3.5 shadow-[0_6px_14px_-8px_rgb(0_0_0/0.18)]">
+          <div className="flex items-start gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+              <span className={`text-[13px] font-semibold ${soon ? "text-brand-text" : "text-secondary"}`}>{when}</span>
+              <h2 className="text-[22px] font-bold tracking-tight">{routeLabel(booking)}</h2>
+              {(booking.serviceNumber || booking.serviceName) && <span className="text-sm text-secondary">{[booking.serviceNumber, booking.serviceName].filter(Boolean).join(" ")}</span>}
+            </div>
+            <button onClick={onBack} aria-label="Close" className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-grouped">
+              <Icon d={paths.close} size={16} width={2.4} />
+            </button>
+          </div>
+          <div className="flex gap-2">
+            {sha ? (
+              <button
+                onClick={open}
+                className="flex h-[42px] flex-1 items-center justify-center gap-2 rounded-sm bg-link text-[15px] font-semibold text-white shadow-press-blue transition-[translate,box-shadow] duration-75 active:translate-y-[3px] active:shadow-none"
+              >
+                <Icon d={paths.pdf} size={17} />
+                Open ticket PDF
+              </button>
+            ) : (
+              <button onClick={onEdit} className={`${soft} flex-1 justify-center text-link`}>
+                Add the PDF
+              </button>
+            )}
+            <button onClick={onEdit} className={soft}>
+              Edit
+            </button>
+            {booking.reference && (
+              <button onClick={copyPnr} aria-label="Copy PNR" className={soft}>
+                <Icon d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" size={16} />
+                PNR
+              </button>
+            )}
           </div>
         </header>
-        <div className="@container min-h-0 flex-1 overflow-y-auto px-7 pt-3 pb-7">
-          <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,1fr)]">
-            <div className="flex flex-col gap-5">
-              <section className={`${panel} flex flex-col gap-[22px] px-6 py-[22px]`}>
-                <div className="grid grid-cols-[auto_1fr_auto] items-center gap-5">
-                  <div className={fact}>
-                    <span className="text-[13px] text-secondary">Departs</span>
-                    <span className="text-[40px] leading-[1.05]! font-extrabold tracking-tight tabular-nums">{booking.departureTime ?? "—"}</span>
-                    <span className="text-[15px] font-semibold">{placeName(from)}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="size-2.5 rounded-full bg-brand" />
-                    <span className="h-0.5 flex-1 bg-[#bfe6cc]" />
-                    {took && <span className="rounded-xl bg-grouped px-2.5 py-1 text-[13px] whitespace-nowrap text-secondary">{took}</span>}
-                    <span className="h-0.5 flex-1 bg-[#bfe6cc]" />
-                    <span className="size-2.5 rounded-full bg-brand" />
-                  </div>
-                  <div className={`${fact} text-right`}>
-                    <span className="text-[13px] text-secondary">{arrivalDay ? `Arrives ${arrivalDay}` : "Arrives"}</span>
-                    <span className="text-[40px] leading-[1.05]! font-extrabold tracking-tight tabular-nums">{booking.arrivalTime ?? "—"}</span>
-                    <span className="text-[15px] font-semibold">{placeName(booking.destination)}</span>
-                  </div>
-                </div>
-                {facts([
-                  ["Date", date || "Needs a date"],
-                  ["Train", booking.serviceNumber],
-                  ["Class", booking.travelClass],
-                  ["PNR", booking.reference && pnrLabel(booking.reference)],
-                ])}
-              </section>
-              {!!people.length && (
-                <section className={`${panel} flex flex-col gap-1.5 px-5 py-[18px]`}>
-                  <h2 className="mb-1 text-lg font-bold">Passengers</h2>
-                  <div className={`grid grid-cols-[1.4fr_0.8fr_0.8fr_1fr] border-b border-separator pb-1.5 ${factLabel}`}>
-                    <span>Name</span>
-                    <span>Age</span>
-                    <span>Status</span>
-                    <span>Seat</span>
-                  </div>
-                  {people.map((t, i) => {
-                    const status = statusOf(t);
-                    const waiting = status?.status && status.status !== "CNF";
-                    return (
-                      <div key={i} className={`grid min-h-12 grid-cols-[1.4fr_0.8fr_0.8fr_1fr] items-center text-[15px] ${i ? "border-t border-separator" : ""}`}>
-                        <span className="truncate font-semibold">{personName(t.name) || `Passenger ${i + 1}`}</span>
-                        <span className="text-secondary">{ageOf(t)}</span>
-                        <span>
-                          {status?.status && (
-                            <span className={`rounded-lg px-2 py-[3px] text-[13px] font-bold ${waiting ? "bg-attention-soft text-attention-text" : "bg-brand-soft text-brand-text"}`}>{status.status}</span>
-                          )}
-                        </span>
-                        <span>{seatOf(t)}</span>
-                      </div>
-                    );
-                  })}
-                </section>
-              )}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pt-[18px] pb-6">
+          <section className="card flex flex-col gap-4 px-5 py-[18px]">
+            <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3.5">
+              <div className={fact}>
+                <span className="text-[32px] font-bold tracking-tight tabular-nums">{booking.departureTime ?? "—"}</span>
+                <span className="text-sm font-semibold">{from?.code ?? placeName(from)}</span>
+                {from?.code && <span className="truncate text-[13px] text-secondary">{placeName(from)}</span>}
+              </div>
+              <div className="flex flex-col items-center gap-1.5 text-xs text-secondary">
+                <span className="font-semibold">{duration(booking)}</span>
+                <span className="h-0.5 w-full bg-[#bfe6cc]" />
+                <span>{stops?.mine ? `${stops.leave - stops.board - 1} stops` : ""}</span>
+              </div>
+              <div className={`${fact} text-right`}>
+                <span className="text-[32px] font-bold tracking-tight tabular-nums">{booking.arrivalTime ?? "—"}</span>
+                <span className="text-sm font-semibold">{[booking.destination?.code ?? placeName(booking.destination), arrivalDay].filter(Boolean).join(" · ")}</span>
+                {booking.destination?.code && <span className="truncate text-[13px] text-secondary">{placeName(booking.destination)}</span>}
+              </div>
             </div>
-            <div className="flex flex-col gap-5">
-              <ScheduleCard booking={booking} />
-              {sha ? (
-                <section className={`${panel} flex items-center gap-3.5 px-5 py-[18px]`}>
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#e6f0fc] text-link">
-                    <Icon d={paths.pdf} size={24} />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-base font-bold">Ticket PDF</span>
-                    <span className="text-sm text-secondary">{pdfNote}</span>
-                  </span>
-                  {onDevice && !uploading && <Icon d={paths.check} size={18} stroke="var(--color-brand)" width={3} />}
-                </section>
-              ) : (
-                <button onClick={onEdit} className={`${panel} h-[52px] text-base font-semibold text-link`}>
-                  Add the PDF
-                </button>
-              )}
+            <div className="grid grid-cols-3 gap-3 border-t border-separator pt-3.5">
+              <div className={fact}>
+                <span className={factLabel}>{booking.travelDate ? "Date" : "Class"}</span>
+                <span className="text-[15px] font-semibold">{booking.travelDate ? format(parseISO(booking.travelDate), "EEE d MMM") : (booking.travelClass ?? "—")}</span>
+              </div>
+              <div className={fact}>
+                <span className={factLabel}>{booking.travelDate ? "Class" : "PNR"}</span>
+                <span className="text-[15px] font-semibold tabular-nums">{booking.travelDate ? (booking.travelClass ?? "—") : booking.reference ? pnrLabel(booking.reference) : "—"}</span>
+              </div>
+              <div className={fact}>
+                <span className={factLabel}>{booking.travelDate ? "PNR" : "Ticket"}</span>
+                <span className="text-[15px] font-semibold tabular-nums">{booking.travelDate ? (booking.reference ? pnrLabel(booking.reference) : "—") : sha ? "PDF saved" : "No PDF"}</span>
+              </div>
             </div>
-          </div>
+            {sha && (
+              <span className="flex items-center gap-1.5 text-[13px] text-secondary">
+                {onDevice && !uploading && <Icon d={paths.check} size={14} stroke="var(--color-brand)" width={3} />}
+                {pdfNote}
+              </span>
+            )}
+          </section>
+          {!!people.length && (
+            <section className="card px-5 pt-1.5 pb-1">
+              <h3 className="pt-3 pb-1.5 text-[13px] font-semibold text-secondary">Passengers</h3>
+              {people.map((t, i) => {
+                const status = t.currentStatus ?? t.bookingStatus;
+                const waiting = status?.status && status.status !== "CNF";
+                const seat = seatLabel(status);
+                return (
+                  <div key={i} className="flex min-h-[52px] items-center gap-3 border-t border-[#f0f0f3]">
+                    <span className="flex min-w-0 flex-1 flex-col gap-px">
+                      <span className="truncate text-[15px] font-semibold">{personName(t.name) || `Passenger ${i + 1}`}</span>
+                      <span className="text-[13px] text-secondary">{[t.age, t.gender].filter((v) => v !== null && v !== undefined).join(" · ")}</span>
+                    </span>
+                    {seat && (
+                      <span className={`rounded-sm px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap ${waiting ? "bg-attention-soft text-attention-text" : "bg-brand-soft text-brand-text"}`}>{seat}</span>
+                    )}
+                  </div>
+                );
+              })}
+              {!isConfirmed(booking) && <p className="border-t border-[#f0f0f3] py-2.5 text-[13px] text-secondary">Status as printed on the ticket. Check IRCTC for the latest.</p>}
+            </section>
+          )}
+          <ScheduleCard booking={booking} />
         </div>
       </div>
     );

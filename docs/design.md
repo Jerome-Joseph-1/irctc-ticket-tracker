@@ -38,3 +38,13 @@ Look: iOS-native layout (large titles, grouped lists, sheets, tab bar) with a br
 - Grey is for archived.
 
 Buttons are at least 44 px. Motion is spring-based and turns into fades under reduced motion.
+
+### Desktop (1024 px and wider)
+
+A sidebar with search (⌘K), **Add ticket**, the sections, offline status and the account. Mobile keeps its own layout and rounded corners.
+- **Calendar.** The month grid shows each departure and arrival as a pill. A rail on the right shows the next trip, the trips that aren't confirmed yet, and the rest of the coming trips. Double-click a day to add a ticket for it.
+- **Trips.** A table with one row per trip and month headings. Filters for Upcoming or Including past, Not confirmed, Train and Date.
+- **Schedules.** Search on the left, with your own trains when the search box is empty. The timetable is on the right, with the stops you board and leave at marked.
+- **Ticket.** Opens as a panel that slides in from the right, so the list or calendar stays visible behind it.
+
+Look: corners are square (2 px). Surfaces sit on a grey desk with layered shadows. Inputs are inset. Primary buttons have a coloured bottom edge.

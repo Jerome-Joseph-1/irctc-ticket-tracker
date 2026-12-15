@@ -1,5 +1,5 @@
-import { differenceInMinutes, format, isToday, parseISO } from "date-fns";
-import { todayInIndia } from "@/lib/dates";
+import { differenceInCalendarDays, differenceInMinutes, format, isToday, parseISO } from "date-fns";
+import { instantInIndia, plusDays, todayInIndia } from "@/lib/dates";
 import type { LocalBooking } from "./db";
 
 type Place = NonNullable<LocalBooking["origin"]>;
@@ -23,6 +23,23 @@ export function routeLabel(booking: LocalBooking) {
 }
 
 export const dayLabel = (date: string) => format(parseISO(date), "EEE d MMM");
+/** "Today", "Tomorrow" or "Fri 18 Dec". */
+export const dayWord = (date: string, today: string) => (date === today ? "Today" : date === plusDays(today, 1) ? "Tomorrow" : dayLabel(date));
+
+/** "in 3 h 20 min" on the day, "in 3 days" before it, "" once the trip has left or has no date. */
+export function leavesIn(booking: LocalBooking, now: number, today: string) {
+  const date = booking.travelDate;
+  if (!date || date < today) return "";
+  if (date > today) {
+    const days = differenceInCalendarDays(parseISO(date), parseISO(today));
+    return days === 1 ? "" : `in ${days} days`;
+  }
+  if (!booking.departureTime) return "";
+  const left = Math.round((instantInIndia(date, booking.departureTime).getTime() - now) / 60_000);
+  if (left <= 0) return "";
+  return left < 60 ? `in ${left} min` : `in ${Math.floor(left / 60)} h ${left % 60} min`;
+}
+
 export const longDayLabel = (date: string) => format(parseISO(date), "EEE, d MMM yyyy");
 
 export type TripStatus = "upcoming" | "past" | "undated";

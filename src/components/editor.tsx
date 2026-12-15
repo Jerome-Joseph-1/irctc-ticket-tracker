@@ -83,7 +83,7 @@ function PdfPreview({ file, sha }: { file?: File; sha?: string }) {
     (async () => {
       const blob = file ?? (sha && (await db.files.get(sha))?.blob);
       if (!blob || !live || !canvas.current) return;
-      await drawFirstPage(await blob.arrayBuffer(), canvas.current, 240);
+      await drawFirstPage(await blob.arrayBuffer(), canvas.current, 480);
       if (live) setDrawn(file ?? sha ?? null);
     })().catch(() => {});
     return () => {
@@ -92,7 +92,7 @@ function PdfPreview({ file, sha }: { file?: File; sha?: string }) {
   }, [file, sha]);
   const shown = drawn !== null && drawn === (file ?? sha);
   return (
-    <div className="relative aspect-[210/297] overflow-hidden rounded-xl border border-separator bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
+    <div className="relative aspect-[210/297] overflow-hidden rounded-xl border border-separator bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] lg:shadow-[0_1px_2px_rgb(0_0_0/0.08),0_20px_44px_-10px_rgb(0_0_0/0.3)]">
       <canvas ref={canvas} aria-hidden className={`size-full ${shown ? "" : "invisible"}`} />
       {!shown && (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-secondary">
@@ -168,7 +168,7 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
           <Dialog.Overlay className="fixed inset-0 z-40 animate-fade bg-[#1c1c1e]/35" />
           <Dialog.Content
             aria-describedby={undefined}
-            className={`fixed top-1/2 left-1/2 z-40 flex max-h-[calc(100%-64px)] w-[calc(100%-64px)] -translate-1/2 animate-pop flex-col rounded-[20px] bg-white shadow-[0_24px_60px_rgba(0,0,0,0.25)] outline-none ${draft ? "max-w-[920px]" : "max-w-[560px] gap-5 p-6"}`}
+            className={`fixed top-1/2 left-1/2 z-40 flex max-h-[calc(100%-64px)] w-[calc(100%-64px)] -translate-1/2 animate-pop flex-col bg-white shadow-raised outline-none ${draft ? "max-w-[1100px]" : "max-w-[560px] gap-5 p-6"}`}
           >
             {fileInput}
             {draft ? (
@@ -387,12 +387,12 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved, desktop }: {
           </button>
           <ActionButton
             onClick={save}
-            className="flex h-10 items-center rounded-xl bg-brand px-5 text-[15px] font-bold text-white shadow-[0_4px_0_var(--color-brand-edge)] transition-[translate,box-shadow] duration-75 active:translate-y-1 active:shadow-none disabled:opacity-60"
+            className="flex h-10 items-center rounded-xl bg-brand px-5 text-[15px] font-bold text-white shadow-press-green transition-[translate,box-shadow] duration-75 active:translate-y-[3px] active:shadow-none disabled:opacity-60"
           >
             Save
           </ActionButton>
         </div>
-        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_240px] gap-6 overflow-y-auto px-6 pt-5 pb-6">
+        <div className="grid min-h-0 grid-cols-[minmax(260px,0.75fr)_minmax(0,1.25fr)] gap-6 overflow-y-auto px-6 pt-5 pb-6">
           <div className="flex min-w-0 flex-col gap-5">
             {!editing && <p className="rounded-xl bg-brand-soft px-3.5 py-2.5 text-[15px] font-semibold text-brand-text">Check the details before you save</p>}
             {otherDay}
@@ -459,7 +459,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved, desktop }: {
                 </button>
               ))}
           </div>
-          <aside className="flex flex-col gap-3">
+          <aside className="order-first flex flex-col gap-3 rounded-sm bg-[#e5e5ea] p-4 inset-shadow-well">
             <PdfPreview file={file} sha={initial.document?.sha256} />
             <div className="flex items-center gap-2.5">
               <Icon d={paths.pdf} size={20} stroke={hasPdf ? "var(--color-link)" : "var(--color-secondary)"} />

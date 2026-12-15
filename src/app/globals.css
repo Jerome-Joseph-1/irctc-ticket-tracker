@@ -30,6 +30,16 @@
   --color-attention-text: #8a4b00;
   --color-today: #e0303a;
   --color-danger: #d70015;
+  /* Desktop depth: the page, surfaces on it, and what floats above them. */
+  --color-desk: #ececf1;
+  --shadow-surface: 0 0 0 1px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.04), 0 4px 8px -2px rgb(0 0 0 / 0.08), 0 16px 32px -12px rgb(0 0 0 / 0.18);
+  --shadow-raised: 0 0 0 1px rgb(0 0 0 / 0.05), 0 2px 4px rgb(0 0 0 / 0.06), 0 12px 24px -6px rgb(0 0 0 / 0.16), 0 28px 56px -20px rgb(0 0 0 / 0.3);
+  --shadow-tab: 0 1px 1px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.14);
+  --shadow-chip: 0 1px 0 rgb(0 0 0 / 0.04), 0 2px 5px -1px rgb(0 0 0 / 0.12);
+  --shadow-press-blue: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 3px 0 var(--color-link-edge), 0 8px 16px -4px rgb(10 107 224 / 0.45);
+  --shadow-press-green: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 3px 0 var(--color-brand-edge), 0 8px 16px -4px rgb(31 163 74 / 0.45);
+  --shadow-panel: -1px 0 0 rgb(0 0 0 / 0.06), -24px 0 48px -8px rgb(0 0 0 / 0.28), -8px 0 16px -4px rgb(0 0 0 / 0.1);
+  --inset-shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.08), inset 0 0 0 1px rgb(0 0 0 / 0.04);
 }
 
 html,
@@ -55,6 +65,21 @@ body {
   body * {
     line-height: normal;
   }
+  /* Square corners on desktop; the phone layout keeps its curves. Round things use rounded-full. */
+  :root {
+    --radius-xs: 2px;
+    --radius-sm: 2px;
+    --radius-md: 2px;
+    --radius-lg: 2px;
+    --radius-xl: 2px;
+    --radius-2xl: 2px;
+    --radius-3xl: 2px;
+    --radius-4xl: 2px;
+  }
+  /* Fixed radii like rounded-[14px] too. Unlayered, so it beats the utilities. */
+  [class*="rounded-["] {
+    border-radius: 2px;
+  }
 }
 
 /* Phone-width column for every sheet, and for the whole app below 1024 px: tablets get a centred phone layout. */
@@ -71,6 +96,10 @@ body {
   box-shadow:
     0 1px 2px rgb(0 0 0 / 0.04),
     0 4px 14px rgb(0 0 0 / 0.03);
+  @media (min-width: 1024px) {
+    border-radius: 2px;
+    box-shadow: var(--shadow-surface);
+  }
 }
 
 @layer base {

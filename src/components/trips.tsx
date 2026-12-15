@@ -2,13 +2,13 @@
 
 import { format, parseISO } from "date-fns";
 import { motion, useMotionValue, useTransform } from "motion/react";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Drawer } from "vaul";
 import type { LocalBooking } from "@/lib/client/db";
-import { isConfirmed, statusWord, placeName, routeLabel } from "@/lib/client/format";
+import { isConfirmed, placeName, pnrLabel, routeLabel, seatLabel } from "@/lib/client/format";
 import { useBookings, useDesktop } from "@/lib/client/hooks";
 import { requestSync } from "@/lib/client/sync";
-import { todayInIndia } from "@/lib/dates";
+import { plusDays, todayInIndia } from "@/lib/dates";
 import { tone } from "./calendar";
 import { BigButton, Icon, SyncPill, paths } from "./ui";
 
@@ -24,13 +24,14 @@ export function matches(booking: LocalBooking, q: string) {
 }
 
 type DateFilter = { mode: "on" | "after" | "before"; date: string };
-type Filters = { past: boolean; trains: string[]; date: DateFilter | null };
-const NONE: Filters = { past: false, trains: [], date: null };
+type Filters = { past: boolean; waiting: boolean; trains: string[]; date: DateFilter | null };
+const NONE: Filters = { past: false, waiting: false, trains: [], date: null };
 const DATE_WORDS = { on: "On", after: "After", before: "Before" } as const;
 
 function inFilters(b: LocalBooking, f: Filters, today: string) {
   const day = b.travelDate;
   if (!f.past && day && day < today) return false;
+  if (f.waiting && (isConfirmed(b) || (day && day < today))) return false;
   if (f.trains.length && !f.trains.includes(b.serviceNumber ?? "")) return false;
   if (f.date && (!day || (f.date.mode === "on" ? day !== f.date.date : f.date.mode === "after" ? day < f.date.date : day > f.date.date))) return false;
   return true;
@@ -52,13 +53,13 @@ function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () 
 
 /**
  * Tickets without a date first, then by month: upcoming only unless "Including past" or a date filter is on.
- * On wide screens the list sits beside `detail` of the `selected` trip, or of the first one.
+ * On wide screens a table, starting from `query` searched in the sidebar, with the open trip `selected`.
  */
-export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => void; selected?: string | null; detail?: (id: string) => ReactNode }) {
+export function Trips({ onOpen, query = "", selected }: { onOpen: (id: string) => void; query?: string; selected?: string | null }) {
   const bookings = useBookings();
   const desktop = useDesktop();
   const today = todayInIndia();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(query);
   const [filters, setFilters] = useState<Filters>(NONE);
   const [sheet, setSheet] = useState<"train" | "date" | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -76,7 +77,7 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
     if (groups.at(-1)?.title === title) groups.at(-1)!.items.push(b);
     else groups.push({ title, items: [b] });
   }
-  const anyFilter = filters.past || filters.trains.length > 0 || filters.date !== null;
+  const anyFilter = filters.past || filters.waiting || filters.trains.length > 0 || filters.date !== null;
   const clear = () => {
     setFilters(NONE);
     setQ("");
@@ -151,55 +152,142 @@ export function Trips({ onOpen, selected, detail }: { onOpen: (id: string) => vo
   );
 
   if (desktop) {
-    const current = found.some((b) => b.id === selected) ? selected! : found[0]?.id;
+    const waiting = (bookings ?? []).filter((b) => b.travelDate && b.travelDate >= today && !isConfirmed(b)).length;
+    const upcoming = (bookings ?? []).filter((b) => b.travelDate && b.travelDate >= today).length;
+    const past = (bookings ?? []).filter((b) => b.travelDate && b.travelDate < today).length;
+    const segment = (on: boolean) => `h-[30px] rounded-sm px-3.5 text-[13.5px] ${on ? "bg-white font-semibold shadow-tab" : "font-medium"}`;
+    const filterChip = (on: boolean) =>
+      `flex h-[34px] items-center gap-1.5 rounded-sm border px-3 text-[13.5px] font-medium ${on ? "border-[#ffd199] bg-attention-soft font-semibold text-attention-text" : "border-separator bg-white"}`;
+    const th = "px-2 pt-3 pb-2.5 text-left text-xs font-semibold text-secondary";
     return (
-      <div className="flex min-h-0 flex-1">
-        <section aria-label="Trips" className="flex w-[320px] shrink-0 flex-col border-r border-separator xl:w-[400px]">
-          <div className="flex flex-col gap-3 px-5 pt-5 pb-3">
-            <h1 className="text-[28px] font-extrabold tracking-tight">Trips</h1>
-            {search}
-            <div className="flex flex-wrap gap-2">{chips}</div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-6 pt-[18px] pb-5">
+        <header className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[26px] font-bold tracking-tight">Trips</h1>
+          <span className="text-sm text-secondary">
+            {upcoming} upcoming · {past} past
+          </span>
+          <span className="flex-1" />
+          <label className="flex h-[38px] w-[320px] items-center gap-2 rounded-sm border border-black/8 bg-white px-3 text-secondary inset-shadow-well focus-within:border-link">
+            <Icon d={paths.search} size={15} width={2.4} />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-label="Search by train, station or PNR"
+              placeholder="Search train, station or PNR"
+              autoFocus={Boolean(query)}
+              className="h-9 min-w-0 flex-1 bg-transparent text-sm text-label outline-none"
+            />
+          </label>
+        </header>
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="When" className="flex rounded-sm bg-[#e3e3e8] p-[3px] inset-shadow-well">
+            <button onClick={() => setFilters({ ...filters, past: false })} aria-pressed={!filters.past} className={segment(!filters.past)}>
+              Upcoming
+            </button>
+            <button onClick={() => setFilters({ ...filters, past: true })} aria-pressed={filters.past} className={segment(filters.past)}>
+              Including past
+            </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+          {(waiting > 0 || filters.waiting) && (
+            <button onClick={() => setFilters({ ...filters, waiting: !filters.waiting })} aria-pressed={filters.waiting} className={filterChip(filters.waiting)}>
+              <span className="size-[7px] rounded-full bg-attention" />
+              Not confirmed · {waiting}
+            </button>
+          )}
+          <button onClick={() => setSheet("train")} className={filterChip(false)}>
+            {filters.trains.length === 1 ? `Train ${filters.trains[0]}` : filters.trains.length ? `${filters.trains.length} trains` : "Any train"}
+            <Icon d="M6 9l6 6 6-6" size={12} width={2.6} />
+          </button>
+          <button onClick={() => setSheet("date")} className={filterChip(false)}>
+            {filters.date ? `${DATE_WORDS[filters.date.mode]} ${format(parseISO(filters.date.date), "d MMM")}` : "Any date"}
+            <Icon d="M6 9l6 6 6-6" size={12} width={2.6} />
+          </button>
+          {(anyFilter || q) && (
+            <button onClick={clear} className="h-[34px] px-2 text-sm font-semibold text-link">
+              Clear
+            </button>
+          )}
+        </div>
+        <section aria-label="Trip list" className="card min-h-0 flex-1 overflow-auto">
+          <table className="w-full min-w-[860px] border-collapse text-sm">
+            <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_rgb(0_0_0/0.06),0_4px_8px_-6px_rgb(0_0_0/0.18)]">
+              <tr>
+                <th className={`${th} w-[78px] pl-5`}>Date</th>
+                <th className={th}>Route</th>
+                <th className={th}>Train</th>
+                <th className={th}>Departs</th>
+                <th className={th}>Arrives</th>
+                <th className={th}>Class</th>
+                <th className={th}>Seats</th>
+                <th className={`${th} pr-5`}>PNR</th>
+              </tr>
+            </thead>
             {groups.map((group) => (
-              <section key={group.title} className="flex flex-col gap-2">
-                <h2 className="px-2 pt-4 pb-2 text-[17px] font-bold">{group.title}</h2>
+              <tbody key={group.title}>
+                <tr>
+                  <td colSpan={8} className="border-t border-[#ededf0] bg-[#fafafc] px-5 pt-3.5 pb-1.5 text-[13px] font-bold">
+                    {group.title}
+                  </td>
+                </tr>
                 {group.items.map((b) => {
                   const date = b.travelDate ? parseISO(b.travelDate) : null;
-                  const past = Boolean(b.travelDate && b.travelDate < today);
-                  const waiting = !past && !isConfirmed(b);
+                  const gone = Boolean(b.travelDate && b.travelDate < today);
+                  const t = tone(b, today);
+                  const people = b.travellers ?? [];
+                  const seats = gone
+                    ? "Travelled"
+                    : isConfirmed(b)
+                      ? people.map((p) => seatLabel(p.currentStatus ?? p.bookingStatus).replace(/^CNF · /, "")).filter(Boolean).slice(0, 2).join(", ")
+                      : seatLabel(people.find((p) => p.currentStatus?.status && p.currentStatus.status !== "CNF")?.currentStatus);
+                  const arrives = b.travelDate && b.arrivalDayOffset ? format(parseISO(plusDays(b.travelDate, b.arrivalDayOffset)), "EEE d") : b.arrivalTime ? "Same day" : "";
+                  const codes = [(b.boardingAt ?? b.origin)?.code, b.destination?.code].filter(Boolean).join(" → ");
                   return (
-                    <button
+                    <tr
                       key={b.id}
                       onClick={() => onOpen(b.id)}
-                      aria-current={b.id === current ? "true" : undefined}
-                      className={`card flex w-full items-center gap-3 px-3 py-3 text-left transition-shadow duration-200 hover:filter-none! ${b.id === current ? "shadow-[0_0_0_2px_var(--color-link)]!" : ""}`}
+                      className={`cursor-pointer border-t border-[#f0f0f3] transition-colors duration-150 ${b.id === selected ? "bg-[#eef5fe]" : "hover:bg-[#f7f7fa]"} ${gone ? "text-secondary" : ""}`}
                     >
-                      <span className="flex w-11 shrink-0 flex-col items-center">
-                        <span className={`text-[11px] font-bold uppercase ${b.travelDate === today ? "text-today" : "text-secondary"}`}>{date ? format(date, "EEE") : "—"}</span>
-                        <span className={`text-xl font-extrabold ${past ? "text-[#8e8e93]" : ""}`}>{date ? format(date, "d") : "?"}</span>
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className={`truncate text-base font-semibold ${past ? "text-secondary" : ""}`}>{routeLabel(b)}</span>
-                        <span className={`text-sm tabular-nums ${waiting ? "text-attention-text" : "text-secondary"}`}>
-                          {[waiting && statusWord(b), b.serviceNumber, b.departureTime].filter(Boolean).join(" · ") || "No details yet"}
+                      <td className="py-2.5 pr-2 pl-5">
+                        <span className="flex flex-col">
+                          <span className={`text-[11px] font-semibold uppercase ${b.travelDate === today ? "text-today" : "text-secondary"}`}>{date ? format(date, "EEE") : "—"}</span>
+                          <span className="text-lg font-bold">{date ? format(date, "d") : "?"}</span>
                         </span>
-                      </span>
-                      <span role="img" aria-label={past ? "Past trip" : isConfirmed(b) ? "Confirmed" : "Waiting"} className="mr-1 size-2.5 shrink-0 rounded-full" style={{ background: tone(b, today).dot }} />
-                    </button>
+                      </td>
+                      <td className="px-2 py-2.5">
+                        <button onClick={() => onOpen(b.id)} className="flex flex-col gap-px text-left hover:filter-none!">
+                          <span className="text-[14.5px] font-semibold">{routeLabel(b)}</span>
+                          {codes && <span className="text-[12.5px] text-secondary">{codes}</span>}
+                        </button>
+                      </td>
+                      <td className="px-2 py-2.5">
+                        <span className="flex flex-col gap-px">
+                          <span className="font-medium tabular-nums">{b.serviceNumber ?? "—"}</span>
+                          {b.serviceName && <span className="text-[12.5px] text-secondary">{b.serviceName}</span>}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2.5 font-semibold tabular-nums">{b.departureTime ?? "—"}</td>
+                      <td className="px-2 py-2.5 tabular-nums">
+                        <span className="flex flex-col gap-px">
+                          <span>{b.arrivalTime ?? "—"}</span>
+                          {arrives && <span className="text-[12.5px] text-secondary">{arrives}</span>}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2.5">{b.travelClass ?? "—"}</td>
+                      <td className="px-2 py-2.5">
+                        {seats && (
+                          <span className="inline-flex h-[26px] items-center rounded-sm px-2 text-[12.5px] font-semibold whitespace-nowrap" style={{ background: t.bg, color: t.fg }}>
+                            {seats}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-5 pl-2 text-secondary tabular-nums">{b.reference ? pnrLabel(b.reference) : "—"}</td>
+                    </tr>
                   );
                 })}
-              </section>
+              </tbody>
             ))}
-            {empty}
-          </div>
-        </section>
-        <section aria-label="Selected trip" className="flex min-w-0 flex-1 flex-col">
-          {current && (
-            <motion.div key={current} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.22, ease: "easeOut" }} className="flex min-h-0 flex-1 flex-col">
-              {detail?.(current)}
-            </motion.div>
-          )}
+          </table>
+          {empty}
         </section>
         {sheetView}
       </div>

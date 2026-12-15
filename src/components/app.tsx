@@ -34,6 +34,8 @@ export function App() {
   const [tab, setTab] = useState<Tab>("calendar");
   const [ticket, setTicket] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(location.search).get("ticket")));
   const [sheet, setSheet] = useState<Sheet>(null);
+  /** What was searched from the desktop sidebar, for the Trips list. */
+  const [query, setQuery] = useState("");
   const desktop = useDesktop();
 
   const [attempt, setAttempt] = useState(0);
@@ -90,43 +92,68 @@ export function App() {
       {sheet?.mode === "edit" && <EditSheet id={sheet.id} onClose={() => setSheet(null)} onOpen={open} />}
     </>
   );
-  const ticketView = (id: string, pane?: boolean) => (
-    <Ticket id={id} pane={pane} from={tab === "settings" || tab === "schedules" ? "calendar" : tab} onBack={() => setTicket(null)} onEdit={() => setSheet({ mode: "edit", id })} />
+  const ticketView = (id: string) => (
+    <Ticket id={id} from={tab === "settings" || tab === "schedules" ? "calendar" : tab} onBack={() => setTicket(null)} onEdit={() => setSheet({ mode: "edit", id })} />
   );
 
-  // Wide screens: a sidebar for the tabs, and a ticket opens in place of the tab (Trips shows it beside its list).
+  // Wide screens: a sidebar for the tabs, and a ticket slides in from the right over the page.
   if (desktop)
     return (
-      <div className="flex h-full overflow-hidden bg-grouped">
+      <div className="relative flex h-full overflow-hidden bg-desk">
         <Sidebar
           tab={tab}
+          user={user}
           onTab={(next) => {
             setTab(next);
             setTicket(null);
           }}
           onAdd={() => setSheet({ mode: "add" })}
-          onOpen={open}
+          onSearch={(q) => {
+            setTab("trips");
+            setQuery(q);
+            setTicket(null);
+          }}
         />
         <motion.main
-          key={tab === "trips" ? tab : `${tab}:${ticket}`}
+          key={tab}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: "easeOut" }}
           className="relative flex min-w-0 flex-1 flex-col"
         >
-          {tab === "trips" ? (
-            <Trips onOpen={open} selected={ticket} detail={(id) => ticketView(id, true)} />
-          ) : ticket ? (
-            ticketView(ticket)
-          ) : (
-            <>
-              {tab === "calendar" && <DesktopCalendar onOpen={open} onAdd={(date) => setSheet({ mode: "add", date })} />}
-              {tab === "schedules" && <Lookup desktop />}
-              {tab === "archive" && <Archive onOpen={open} />}
-              {tab === "settings" && <Settings user={user} onSignedOut={() => router.replace("/sign-in")} />}
-            </>
-          )}
+          {tab === "calendar" && <DesktopCalendar onOpen={open} onAdd={(date) => setSheet({ mode: "add", date })} />}
+          {tab === "trips" && <Trips key={query} query={query} onOpen={open} selected={ticket} />}
+          {tab === "schedules" && <Lookup desktop onOpen={open} />}
+          {tab === "archive" && <Archive onOpen={open} />}
+          {tab === "settings" && <Settings user={user} onSignedOut={() => router.replace("/sign-in")} />}
         </motion.main>
+        <AnimatePresence>
+          {ticket && (
+            <motion.button
+              key="backdrop"
+              aria-label="Close trip"
+              onClick={() => setTicket(null)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="absolute inset-0 z-30 cursor-default bg-[#141418]/35 backdrop-blur-[2px] hover:filter-none!"
+            />
+          )}
+          {ticket && (
+            <motion.section
+              key="panel"
+              aria-label="Trip"
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 34, stiffness: 340 }}
+              className="absolute inset-y-0 right-0 z-30 flex w-[520px] max-w-full flex-col bg-desk shadow-panel"
+            >
+              {ticketView(ticket)}
+            </motion.section>
+          )}
+        </AnimatePresence>
         {sheets}
       </div>
     );
@@ -135,7 +162,7 @@ export function App() {
     <div className="relative flex h-full flex-col overflow-hidden">
       {tab === "calendar" && <Calendar onOpen={open} onAdd={(date) => setSheet({ mode: "add", date })} />}
       {tab === "trips" && <Trips onOpen={open} />}
-      {tab === "schedules" && <Lookup desktop={false} />}
+      {tab === "schedules" && <Lookup desktop={false} onOpen={open} />}
       {tab === "archive" && <Archive onOpen={open} />}
       {tab === "settings" && <Settings user={user} onSignedOut={() => router.replace("/sign-in")} />}
       {tab !== "settings" && tab !== "schedules" && <NextTrip onOpen={open} />}
