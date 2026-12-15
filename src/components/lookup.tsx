@@ -9,7 +9,7 @@ import { api } from "@/lib/client/api";
 import { placeName } from "@/lib/client/format";
 import { providers } from "@/providers";
 import { StopList } from "./schedule";
-import { Icon, paths } from "./ui";
+import { Icon, Spinner, paths } from "./ui";
 
 /** The first ticket type whose source can be searched. */
 const kind = providers.find((p) => p.finder)?.kind ?? "";
@@ -35,9 +35,24 @@ function journey({ from, to }: ServiceMatch) {
 const field = "flex h-11 items-center gap-2 rounded-xl bg-[#e3e3e8] px-3 text-secondary lg:h-10 lg:rounded-[10px]";
 const input = "h-10 min-w-0 flex-1 bg-transparent text-[17px] text-label outline-none lg:text-[15px]";
 
+/** Grey cards in the shape of the results, while the first answer loads. */
+function Placeholder({ tall }: { tall?: boolean }) {
+  return (
+    <div role="status" aria-label="Loading" className="flex flex-col gap-2">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className={`card flex animate-pulse flex-col justify-center gap-2 px-3.5 ${tall ? "h-[88px]" : "h-[52px]"}`} style={{ animationDelay: `${i * 120}ms` }}>
+          {tall && <span className="h-4 w-32 rounded bg-grouped" />}
+          <span className="h-3.5 rounded bg-grouped" style={{ width: `${70 - i * 8}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Why a list is empty: still loading, offline or failed, or nothing matched. */
-function Note({ loading, error, empty }: { loading: boolean; error: unknown; empty: string }) {
-  const text = error ? "Couldn't reach the timetable service. Check your connection and try again." : loading ? "Searching…" : empty;
+function Note({ loading, error, empty, tall }: { loading: boolean; error: unknown; empty: string; tall?: boolean }) {
+  if (loading && !error) return <Placeholder tall={tall} />;
+  const text = error ? "Couldn't reach the timetable service. Check your connection and try again." : empty;
   return <p className="px-2 py-6 text-center text-[15px] text-secondary">{text}</p>;
 }
 
@@ -72,15 +87,16 @@ function Timetable({ service, from, to, onBack }: { service: ServiceMatch; from?
           <StopList stops={stops} board={board} leave={leave >= 0 ? leave : -1} />
         </section>
       ) : (
-        <Note loading={isLoading} error={error} empty="This train's timetable isn't available right now." />
+        <Note loading={isLoading} error={error} empty="This train's timetable isn't available right now." tall />
       )}
     </div>
   );
 }
 
 /** A station field for the From and To search: shows the picked station, or what is being typed. */
-function PlaceField({ label, place, editing, text, onEdit, onText }: {
+function PlaceField({ label, place, editing, busy, text, onEdit, onText }: {
   label: string;
+  busy: boolean;
   place: Place | null;
   editing: boolean;
   text: string;
@@ -98,6 +114,7 @@ function PlaceField({ label, place, editing, text, onEdit, onText }: {
         placeholder="Station name or code"
         className={input}
       />
+      {editing && busy && <Spinner size={16} />}
     </label>
   );
 }
@@ -122,6 +139,11 @@ export function Lookup({ desktop }: { desktop: boolean }) {
   const between = useSWR(mode === "between" && !editing && from?.code && to?.code ? ["between", from.code, to.code] : null, () =>
     answer(api.GET("/services", { params: { query: { kind, from: from!.code!, to: to!.code! } } })),
   );
+
+  const active = mode === "between" ? (editing ? stations : between) : byName;
+  const typing = (editing ? text.trim() : q.trim()) !== typed;
+  /** A search is on its way: the person is still typing, or the answer has not come back. */
+  const busy = (typing && (editing ? text : q).trim().length >= 2) || active.isValidating;
 
   const edit = (which: "from" | "to") => {
     setEditing(which);
@@ -148,7 +170,7 @@ export function Lookup({ desktop }: { desktop: boolean }) {
         </button>
       ))
     ) : (
-      <Note loading={stations.isLoading} error={stations.error} empty={typed.length < 2 ? "Type at least 2 letters of a station." : "No stations match."} />
+      <Note loading={stations.isLoading || (typing && text.trim().length >= 2)} error={stations.error} empty={typed.length < 2 ? "Type at least 2 letters of a station." : "No stations match."} />
     );
   } else {
     const found = mode === "train" ? byName : between;
@@ -181,7 +203,7 @@ export function Lookup({ desktop }: { desktop: boolean }) {
         </button>
       ))
     ) : (
-      <Note loading={found.isLoading} error={found.error} empty={empty} />
+      <Note loading={found.isLoading || (mode === "train" && typing && q.trim().length >= 2)} error={found.error} empty={empty} tall={mode === "between"} />
     );
   }
 
@@ -209,12 +231,13 @@ export function Lookup({ desktop }: { desktop: boolean }) {
           <label className={field}>
             <Icon d={paths.search} size={desktop ? 16 : 18} width={2.4} />
             <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Train number or name" placeholder="12951 or Rajdhani" autoFocus={desktop} className={input} />
+            {busy && <Spinner size={16} />}
           </label>
         ) : (
           <div className="flex items-center gap-2">
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <PlaceField label="From" place={from} editing={editing === "from"} text={text} onEdit={() => edit("from")} onText={setText} />
-              <PlaceField label="To" place={to} editing={editing === "to"} text={text} onEdit={() => edit("to")} onText={setText} />
+              <PlaceField label="From" place={from} editing={editing === "from"} busy={busy} text={text} onEdit={() => edit("from")} onText={setText} />
+              <PlaceField label="To" place={to} editing={editing === "to"} busy={busy} text={text} onEdit={() => edit("to")} onText={setText} />
             </div>
             <button
               onClick={() => {
@@ -230,7 +253,9 @@ export function Lookup({ desktop }: { desktop: boolean }) {
           </div>
         )}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-4">{results}</div>
+      <div aria-busy={busy} className={`flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-4 transition-opacity duration-200 ${busy && active.data ? "opacity-50" : ""}`}>
+        {results}
+      </div>
     </section>
   );
 
