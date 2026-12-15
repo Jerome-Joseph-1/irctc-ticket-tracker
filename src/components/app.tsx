@@ -45,10 +45,10 @@ export function App() {
     );
   }, [router, attempt]);
 
-  // Escape goes back from a ticket, unless a sheet is open: the sheet handles Escape first.
+  // Escape goes back from a ticket, unless a sheet is open or the Escape just closed one.
   useEffect(() => {
     if (!ticket || sheet) return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setTicket(null);
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && !event.defaultPrevented && setTicket(null);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [ticket, sheet]);

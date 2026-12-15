@@ -32,3 +32,6 @@ jobs:
       - name: Generated API types match the spec
         run: npm run spec:types && git diff --exit-code src/lib/api/spec.d.ts
       - run: npm run test
+      - run: npx playwright install --with-deps chromium
+      - name: Every screen, desktop and phone
+        run: npm run e2e

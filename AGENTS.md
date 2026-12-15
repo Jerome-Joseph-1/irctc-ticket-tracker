@@ -49,6 +49,7 @@ touching core code. See `docs/plan.md`.
 npm run lint
 npm run typecheck
 npm run test
+npm run e2e        # every screen in a desktop browser and on a phone
 npm run spec:validate && npm run spec:lint
 ```
 

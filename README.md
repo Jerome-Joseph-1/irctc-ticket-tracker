@@ -28,6 +28,9 @@ createdb -h localhost -U app tickets_test
 npm run test
 ```
 
+`npm run e2e` opens every screen in a desktop browser and on a phone, against `next dev` on port 3100
+(first time: `npx playwright install chromium`). Run it on its own: it resets the same test database.
+
 ## Deploy (Vercel)
 
 1. Create a Postgres database (for example Neon) and an R2 bucket with an R2 API token
