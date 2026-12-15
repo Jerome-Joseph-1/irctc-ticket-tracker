@@ -107,18 +107,22 @@ export function Sidebar({ tab, user, onTab, onAdd, onSearch }: { tab: Tab; user:
       </nav>
       <span className="flex-1" />
       <SyncState />
-      <button
-        onClick={() => onTab("settings")}
-        aria-current={tab === "settings" ? "page" : undefined}
-        className={`flex items-center gap-2.5 rounded-sm p-1.5 text-left ${tab === "settings" ? "bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.06)]" : "hover:bg-[#ececf1]"}`}
-      >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">{name.slice(0, 1).toUpperCase()}</span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-semibold">{name}</span>
-          <span className="text-xs text-secondary">Settings</span>
-        </span>
-        <Icon d={paths.settings} size={18} stroke="var(--color-secondary)" />
-      </button>
+      <nav aria-label="Account" className="contents">
+        <button
+          onClick={() => onTab("settings")}
+          aria-label="Settings"
+          title={name}
+          aria-current={tab === "settings" ? "page" : undefined}
+          className={`flex items-center gap-2.5 rounded-sm p-1.5 text-left ${tab === "settings" ? "bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.06)]" : "hover:bg-[#ececf1]"}`}
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">{name.slice(0, 1).toUpperCase()}</span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-semibold">{name}</span>
+            <span className="text-xs text-secondary">Settings</span>
+          </span>
+          <Icon d={paths.settings} size={18} stroke="var(--color-secondary)" />
+        </button>
+      </nav>
     </aside>
   );
 }

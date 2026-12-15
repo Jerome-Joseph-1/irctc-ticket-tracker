@@ -350,12 +350,16 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                     onDoubleClick={() => !past && onAdd(day)}
                     className={`flex min-h-0 min-w-0 flex-col gap-[3px] overflow-hidden px-1.5 pt-1 pb-1 ${i % 7 < 6 ? "border-r" : ""} ${i < 35 ? "border-b" : ""} border-[#f0f0f3] ${isToday ? "bg-[#fff7f7]" : past && inMonth ? "bg-[#f7f7f9]" : ""}`}
                   >
-                    <span
+                    <button
                       aria-label={format(parseISO(day), "EEEE d MMMM yyyy")}
+                      onClick={() => {
+                        setView("Day");
+                        setFrom(day);
+                      }}
                       className={`flex size-6 shrink-0 items-center justify-center rounded-full text-[13.5px] tabular-nums ${isToday ? "bg-today font-bold text-white" : !inMonth ? "text-[#c7c7cc]" : past ? "font-medium text-[#8e8e93]" : "font-medium"}`}
                     >
                       {format(parseISO(day), "d")}
-                    </span>
+                    </button>
                     {fits.map(({ b, arriving }) => {
                       const t = tone(b, today);
                       return (

@@ -3,8 +3,8 @@ import { day, expect, expectUsable, longDate, test } from "./app";
 
 const mobile = () => test.info().project.name === "mobile";
 
-/** The tab bar or sidebar button for a screen. */
-const go = (page: Page, name: string) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+/** The tab bar or sidebar button for a screen. The sidebar adds a count to Trips. */
+const go = (page: Page, name: string) => page.getByRole("navigation").getByRole("button", { name: new RegExp(`^${name}( \\d+)?$`) }).click();
 
 /** A trip in a list, not the sidebar's next-trip card. */
 const tripRow = (page: Page, route: string) => page.getByRole("button", { name: new RegExp(`^(?!Next trip).*${route}`) });
@@ -81,9 +81,9 @@ test.describe("Calendar", () => {
       await expectUsable(page);
       await page.getByRole("button", { name: /Mumbai Central → New Delhi/ }).first().click();
     } else {
-      await expect(page.getByRole("region", { name: new RegExp(longDate(day(2)).replace(/ \d{4}$/, "").replace(" ", " ")) })).toBeVisible();
-      await page.getByRole("button", { name: /^\d\d:\d\d/ }).filter({ hasText: "16:35" }).first().click();
-      await page.getByRole("button", { name: "Details" }).first().click();
+      // The date opens its Day view, where the trip is a block on the timeline.
+      await expect(page.getByRole("heading", { name: longDate(day(2)).replace(/^\w+ /, "") })).toBeVisible();
+      await page.getByRole("button", { name: /Mumbai Central → New Delhi/ }).filter({ hasText: "16:35" }).first().click();
     }
     await checkTicket(page);
   });
