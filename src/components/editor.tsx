@@ -74,6 +74,31 @@ function TextField({ label, value, onChange, wide, ...props }: { label: string; 
   );
 }
 
+/** Departure and arrival times, and the day the trip arrives on. */
+function TimeFields({ departure, arrival, offset, onDeparture, onArrival, onOffset }: {
+  departure: string;
+  arrival: string;
+  offset: number | null;
+  onDeparture: (v: string) => void;
+  onArrival: (v: string) => void;
+  onOffset: (v: number) => void;
+}) {
+  return (
+    <>
+      <TextField label="Departs" type="time" value={departure} onChange={onDeparture} />
+      <TextField label="Arrives" type="time" value={arrival} onChange={onArrival} />
+      <label className="col-span-2 flex min-w-0 flex-col gap-1.5 lg:col-span-1">
+        <span className="text-[15px] text-secondary lg:text-[13px] lg:font-bold">Arrives on</span>
+        <select className={`${input} appearance-none disabled:opacity-50`} value={offset ?? 0} onChange={(e) => onOffset(Number(e.target.value))} disabled={!arrival}>
+          {["Same day", "Next day", "Day 3", "Day 4", "Day 5", "Day 6"].map((label, i) => (
+            <option key={label} value={i}>{label}</option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+}
+
 /** The first page of the ticket PDF, from the chosen file or the copy on this device. */
 function PdfPreview({ file, sha }: { file?: File; sha?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -298,6 +323,9 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved, desktop }: {
   const [train, setTrain] = useState(initial.serviceNumber ?? "");
   const [travelClass, setTravelClass] = useState(initial.travelClass ?? "");
   const [pnr, setPnr] = useState(initial.reference ?? "");
+  const [departure, setDeparture] = useState(initial.departureTime ?? "");
+  const [arrival, setArrival] = useState(initial.arrivalTime ?? "");
+  const [offset, setOffset] = useState(initial.arrivalDayOffset ?? null);
   const [from, setFrom] = useState(placeText(initial.boardingAt ?? initial.origin));
   const [to, setTo] = useState(placeText(initial.destination));
   const [rows, setRows] = useState<Row[]>(() => (initial.travellers ?? []).map(toRow));
@@ -319,6 +347,9 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved, desktop }: {
       serviceNumber: train.trim() || null,
       travelClass: travelClass.trim() || null,
       reference: pnr.replace(/\s/g, "") || null,
+      departureTime: departure || null,
+      arrivalTime: arrival || null,
+      arrivalDayOffset: arrival ? offset : null,
       ...(place !== fromBefore && { boardingAt: place, origin: place }),
       destination: to === placeText(initial.destination) ? (initial.destination ?? null) : toPlace(to),
       travellers: rows.map(toTraveller),
@@ -336,7 +367,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved, desktop }: {
     const check = bookingInput.safeParse({ kind: initial.kind, ...patch });
     if (!check.success) {
       const field = String(check.error.issues[0].path[0]);
-      return toast(`Check the ${({ serviceNumber: "train number", reference: "PNR", travellers: "passengers" } as Record<string, string>)[field] ?? field}`);
+      return toast(`Check the ${({ serviceNumber: "train number", reference: "PNR", travellers: "passengers", departureTime: "departure time", arrivalTime: "arrival time" } as Record<string, string>)[field] ?? field}`);
     }
     if (!editing || Object.keys(patch).length) await saveBooking(initial.id, initial.kind, patch);
     if (file) await attachPdf(initial.id, file);
@@ -414,6 +445,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved, desktop }: {
                 <TextField label="From" value={from} onChange={setFrom} autoComplete="off" />
                 <TextField label="To" value={to} onChange={setTo} autoComplete="off" />
               </div>
+              <TimeFields departure={departure} arrival={arrival} offset={offset} onDeparture={setDeparture} onArrival={setArrival} onOffset={setOffset} />
             </div>
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
@@ -511,6 +543,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved, desktop }: {
           <TextField label="PNR" value={pnr} onChange={setPnr} inputMode="numeric" autoComplete="off" wide />
           <TextField label="From" value={from} onChange={setFrom} autoComplete="off" />
           <TextField label="To" value={to} onChange={setTo} autoComplete="off" />
+          <TimeFields departure={departure} arrival={arrival} offset={offset} onDeparture={setDeparture} onArrival={setArrival} onOffset={setOffset} />
         </Card>
 
         <div className="flex flex-col gap-2.5">

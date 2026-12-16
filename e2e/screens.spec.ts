@@ -176,4 +176,32 @@ test.describe("Add ticket", () => {
     await expect(page.getByRole("dialog")).toBeHidden();
     await expectUsable(page);
   });
+
+  test("a ticket without a PDF takes times, and an edit changes them", async ({ app: page }) => {
+    await page.getByRole("button", { name: /Add ticket/i }).first().click();
+    await page.getByRole("button", { name: "Add without a PDF" }).click();
+    const form = page.getByRole("dialog");
+    await form.getByLabel("Train").fill("22222");
+    await form.getByLabel("From").fill("Pune Jn (PUNE)");
+    await form.getByLabel("To").fill("Nagpur (NGP)");
+    await form.getByLabel("Departs").fill("07:15");
+    await expect(form.getByLabel("Arrives on")).toBeDisabled();
+    await form.getByLabel("Arrives", { exact: true }).fill("09:40");
+    await form.getByLabel("Arrives on").selectOption("Next day");
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Ticket added")).toBeVisible();
+
+    // The new ticket opens.
+    await expect(page.getByRole("heading", { name: /Pune Jn → Nagpur/ }).first()).toBeVisible();
+    await expect(page.getByText("07:15").first()).toBeVisible();
+    await expect(page.getByText("09:40").first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+    await expect(form.getByLabel("Departs")).toHaveValue("07:15");
+    await expect(form.getByLabel("Arrives on")).toHaveValue("1");
+    await form.getByLabel("Departs").fill("08:05");
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("08:05").first()).toBeVisible();
+    await expect(page.getByText("07:15")).toHaveCount(0);
+  });
 });
