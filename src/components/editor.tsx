@@ -193,7 +193,7 @@ export function Editor({ booking, date, onClose, onSaved, onOpenOther }: {
           <Dialog.Overlay className="fixed inset-0 z-40 animate-fade bg-[#1c1c1e]/35" />
           <Dialog.Content
             aria-describedby={undefined}
-            className={`fixed top-1/2 left-1/2 z-40 flex max-h-[calc(100%-64px)] w-[calc(100%-64px)] -translate-1/2 animate-pop flex-col bg-white shadow-raised outline-none ${draft ? "max-w-[1100px]" : "max-w-[560px] gap-5 p-6"}`}
+            className={`fixed top-1/2 left-1/2 z-40 flex max-h-[calc(100%-64px)] w-[calc(100%-64px)] -translate-1/2 animate-pop flex-col overflow-hidden rounded-2xl bg-white shadow-raised outline-none ${draft ? "max-w-[1100px]" : "max-w-[560px] gap-5 p-6"}`}
           >
             {fileInput}
             {draft ? (
@@ -491,7 +491,7 @@ function Form({ draft, editing, onPickPdf, onClose, onSaved, desktop }: {
                 </button>
               ))}
           </div>
-          <aside className="order-first flex flex-col gap-3 rounded-sm bg-[#e5e5ea] p-4 inset-shadow-well">
+          <aside className="order-first flex flex-col gap-3 rounded-2xl bg-[#e5e5ea] p-4 inset-shadow-well">
             <PdfPreview file={file} sha={initial.document?.sha256} />
             <div className="flex items-center gap-2.5">
               <Icon d={paths.pdf} size={20} stroke={hasPdf ? "var(--color-link)" : "var(--color-secondary)"} />

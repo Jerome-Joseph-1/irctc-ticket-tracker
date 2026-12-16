@@ -65,20 +65,16 @@ body {
   body * {
     line-height: normal;
   }
-  /* Square corners on desktop; the phone layout keeps its curves. Round things use rounded-full. */
+  /* Desktop corners: 8 small blocks, 10 buttons and fields, 12 large buttons and banners, 16 surfaces. */
   :root {
-    --radius-xs: 2px;
-    --radius-sm: 2px;
-    --radius-md: 2px;
-    --radius-lg: 2px;
-    --radius-xl: 2px;
-    --radius-2xl: 2px;
-    --radius-3xl: 2px;
-    --radius-4xl: 2px;
-  }
-  /* Fixed radii like rounded-[14px] too. Unlayered, so it beats the utilities. */
-  [class*="rounded-["] {
-    border-radius: 2px;
+    --radius-xs: 4px;
+    --radius-sm: 10px;
+    --radius-md: 10px;
+    --radius-lg: 8px;
+    --radius-xl: 12px;
+    --radius-2xl: 16px;
+    --radius-3xl: 20px;
+    --radius-4xl: 24px;
   }
 }
 
@@ -97,7 +93,7 @@ body {
     0 1px 2px rgb(0 0 0 / 0.04),
     0 4px 14px rgb(0 0 0 / 0.03);
   @media (min-width: 1024px) {
-    border-radius: 2px;
+    border-radius: 16px;
     box-shadow: var(--shadow-surface);
   }
 }

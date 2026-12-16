@@ -132,7 +132,7 @@ function TimetableTable({ service, from, to, trip, onOpen }: { service: ServiceM
           <div className="flex flex-col items-end gap-1.5">
             <span className="flex gap-1">
               {WEEK.map((d) => (
-                <span key={d} title={d} className={`flex size-6 items-center justify-center rounded-sm text-[11px] font-semibold ${runs.includes(d) ? "bg-brand-soft text-brand-text" : "bg-grouped text-[#aeaeb2]"}`}>
+                <span key={d} title={d} className={`flex size-6 items-center justify-center rounded-full text-[11px] font-semibold ${runs.includes(d) ? "bg-brand-soft text-brand-text" : "bg-grouped text-[#aeaeb2]"}`}>
                   {d[0]}
                 </span>
               ))}
@@ -142,7 +142,7 @@ function TimetableTable({ service, from, to, trip, onOpen }: { service: ServiceM
         )}
       </div>
       {trip?.travelDate && (
-        <div className="mx-[22px] mt-3 flex items-center gap-2.5 rounded-sm bg-brand-soft px-3 py-2.5 text-[13.5px] text-brand-text shadow-[inset_0_0_0_1px_rgb(17_105_47/0.1)]">
+        <div className="mx-[22px] mt-3 flex items-center gap-2.5 rounded-xl bg-brand-soft px-3 py-2.5 text-[13.5px] text-brand-text shadow-[inset_0_0_0_1px_rgb(17_105_47/0.1)]">
           <Icon d={paths.calendar} size={16} />
           <span className="flex-1">
             <b className="font-semibold">You&apos;re on this train {trip.travelDate === today ? "today" : trip.travelDate === plusDays(today, 1) ? "tomorrow" : `on ${dayLabel(trip.travelDate)}`}.</b> Dates below follow your trip.
@@ -177,7 +177,7 @@ function TimetableTable({ service, from, to, trip, onOpen }: { service: ServiceM
                       <span className="flex items-center gap-2">
                         <span className={yours ? "font-semibold" : ""}>{placeName(stop.place)}</span>
                         <span className="text-xs text-secondary">{stop.place.code}</span>
-                        {yours && <span className="rounded-sm bg-brand px-1.5 py-0.5 text-[11px] font-bold text-white">{i === board ? "Board" : "Get off"}</span>}
+                        {yours && <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold text-white">{i === board ? "Board" : "Get off"}</span>}
                       </span>
                     </td>
                     <td className="px-2.5 py-2 text-right text-secondary tabular-nums">{stop.arrival ?? "—"}</td>
@@ -396,13 +396,13 @@ export function Lookup({ desktop, onOpen }: { desktop: boolean; onOpen: (id: str
   if (desktop) {
     const service = selected ?? (mode === "train" ? mine[0]?.service : undefined);
     const trip = service && upcoming.find((b) => b.serviceNumber === service.serviceNumber);
-    const segment = (on: boolean) => `h-[30px] rounded-sm px-3.5 text-[13.5px] ${on ? "bg-white font-semibold shadow-tab" : "font-medium"}`;
+    const segment = (on: boolean) => `h-[30px] rounded-[9px] px-3.5 text-[13.5px] ${on ? "bg-white font-semibold shadow-tab" : "font-medium"}`;
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-6 pt-[18px] pb-5">
         <header className="flex flex-wrap items-center gap-3">
           <h1 className="text-[26px] font-bold tracking-tight">Train schedules</h1>
           <span className="flex-1" />
-          <div role="group" aria-label="Search by" className="flex rounded-sm bg-[#e3e3e8] p-[3px] inset-shadow-well">
+          <div role="group" aria-label="Search by" className="flex rounded-xl bg-[#e3e3e8] p-[3px] inset-shadow-well">
             {(["train", "between"] as const).map((m) => (
               <button key={m} onClick={() => switchMode(m)} aria-pressed={m === mode} className={segment(m === mode)}>
                 {m === "train" ? "Train" : "Between stations"}
@@ -413,7 +413,7 @@ export function Lookup({ desktop, onOpen }: { desktop: boolean; onOpen: (id: str
         <div className="flex min-h-0 flex-1 gap-5">
           <aside aria-label="Find a train" className="flex w-[300px] shrink-0 flex-col gap-3.5">
             {searchFields}
-            <div aria-busy={busy} className={`flex min-h-0 flex-col gap-2 overflow-y-auto transition-opacity duration-200 ${busy && active.data ? "opacity-50" : ""}`}>
+            <div aria-busy={busy} className={`-mx-4 -mb-10 flex min-h-0 flex-col gap-2 overflow-y-auto px-4 pb-10 transition-opacity duration-200 ${busy && active.data ? "opacity-50" : ""}`}>
               {mode === "train" && typed.length < 2 && mine.length ? (
                 <section className="card p-1.5">
                   <h2 className="px-2.5 pt-2.5 pb-1.5 text-xs font-semibold text-secondary">Your trains</h2>

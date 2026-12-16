@@ -47,4 +47,4 @@ A sidebar with search (⌘K), **Add ticket**, the sections, offline status and t
 - **Schedules.** Search on the left, with your own trains when the search box is empty. The timetable is on the right, with the stops you board and leave at marked.
 - **Ticket.** Opens as a panel that slides in from the right, so the list or calendar stays visible behind it.
 
-Look: corners are square (2 px). Surfaces sit on a grey desk with layered shadows. Inputs are inset. Primary buttons have a coloured bottom edge.
+Look: gently rounded corners: 16 px on surfaces, 12 px on large buttons and banners, 10 px on buttons and fields, round chips. Surfaces sit on a grey desk with layered shadows. Inputs are inset. Primary buttons have a coloured bottom edge.

@@ -59,7 +59,7 @@ export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "c
       await navigator.clipboard.writeText(booking.reference!);
       toast("PNR copied");
     };
-    const soft = "flex h-[42px] shrink-0 items-center gap-1.5 rounded-sm bg-white px-4 text-[15px] font-semibold shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.06)]";
+    const soft = "flex h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-white px-4 text-[15px] font-semibold shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_2px_rgb(0_0_0/0.06)]";
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="relative z-10 flex flex-col gap-3.5 border-b border-black/6 bg-white px-6 pt-[18px] pb-3.5 shadow-[0_6px_14px_-8px_rgb(0_0_0/0.18)]">
@@ -77,7 +77,7 @@ export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "c
             {sha ? (
               <button
                 onClick={open}
-                className="flex h-[42px] flex-1 items-center justify-center gap-2 rounded-sm bg-link text-[15px] font-semibold text-white shadow-press-blue transition-[translate,box-shadow] duration-75 active:translate-y-[3px] active:shadow-none"
+                className="flex h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-link text-[15px] font-semibold text-white shadow-press-blue transition-[translate,box-shadow] duration-75 active:translate-y-[3px] active:shadow-none"
               >
                 <Icon d={paths.pdf} size={17} />
                 Open ticket PDF
@@ -152,7 +152,7 @@ export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "c
                       <span className="text-[13px] text-secondary">{[t.age, t.gender].filter((v) => v !== null && v !== undefined).join(" · ")}</span>
                     </span>
                     {seat && (
-                      <span className={`rounded-sm px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap ${waiting ? "bg-attention-soft text-attention-text" : "bg-brand-soft text-brand-text"}`}>{seat}</span>
+                      <span className={`rounded-full px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap ${waiting ? "bg-attention-soft text-attention-text" : "bg-brand-soft text-brand-text"}`}>{seat}</span>
                     )}
                   </div>
                 );

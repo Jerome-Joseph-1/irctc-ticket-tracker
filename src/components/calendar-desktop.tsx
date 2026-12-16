@@ -34,7 +34,7 @@ async function openTicket(b: LocalBooking) {
   if (b.document && !(await openPdf(b.id, b.document.sha256))) toast("The PDF is not on this device. Connect to the internet to open it.");
 }
 
-const chipClass = "flex h-6 items-center rounded-sm px-2 text-[12.5px] whitespace-nowrap";
+const chipClass = "flex h-6 items-center rounded-full px-2.5 text-[12.5px] whitespace-nowrap";
 
 /** Beside the month: the next trip up front, trips still waiting for a seat, and what comes after. */
 function Upcoming({ bookings, today, onOpen, onAdd }: { bookings: LocalBooking[]; today: string; onOpen: (id: string) => void; onAdd: () => void }) {
@@ -48,7 +48,7 @@ function Upcoming({ bookings, today, onOpen, onAdd }: { bookings: LocalBooking[]
         <div className="card flex flex-col items-start gap-3 p-5">
           <span className="text-[15px] font-semibold">No upcoming trips</span>
           <span className="text-sm text-secondary">Add a ticket and it shows here, ready to open offline.</span>
-          <button onClick={onAdd} className="h-10 rounded-sm bg-brand px-4 text-[15px] font-semibold text-white shadow-press-green active:translate-y-[3px] active:shadow-none">
+          <button onClick={onAdd} className="h-10 rounded-xl bg-brand px-4 text-[15px] font-semibold text-white shadow-press-green active:translate-y-[3px] active:shadow-none">
             Add ticket
           </button>
         </div>
@@ -63,12 +63,12 @@ function Upcoming({ bookings, today, onOpen, onAdd }: { bookings: LocalBooking[]
       <button
         onClick={() => onOpen(next.id)}
         aria-label={`Next trip: ${routeLabel(next)}`}
-        className="flex flex-col gap-3 rounded-sm bg-white px-[18px] py-4 text-left shadow-raised transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 hover:filter-none!"
+        className="flex flex-col gap-3 rounded-2xl bg-white px-[18px] py-4 text-left shadow-raised transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 hover:filter-none!"
       >
         <span className="flex items-center gap-2">
           <span className="text-xs font-bold tracking-[0.04em] text-brand-text uppercase">Next trip · {dayWord(next.travelDate!, today)}</span>
           <span className="flex-1" />
-          {left && <span className="rounded-sm bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-text">{left}</span>}
+          {left && <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-text">{left}</span>}
         </span>
         <span className="grid grid-cols-[auto_1fr_auto] items-end gap-2.5">
           <span className="flex min-w-0 flex-col">
@@ -98,14 +98,14 @@ function Upcoming({ bookings, today, onOpen, onAdd }: { bookings: LocalBooking[]
       {next.document && (
         <button
           onClick={() => openTicket(next)}
-          className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-sm bg-link text-[15px] font-semibold text-white shadow-press-blue transition-[translate,box-shadow] duration-75 active:translate-y-[3px] active:shadow-none"
+          className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-link text-[15px] font-semibold text-white shadow-press-blue transition-[translate,box-shadow] duration-75 active:translate-y-[3px] active:shadow-none"
         >
           <Icon d={paths.pdf} size={17} />
           {next.travelDate === today ? "Open today's ticket" : "Open ticket"}
         </button>
       )}
       {!!waiting.length && (
-        <div className="flex gap-2.5 rounded-sm bg-attention-soft px-3.5 py-3 text-[13px] text-attention-text shadow-[inset_0_0_0_1px_rgb(138_75_0/0.12),0_4px_12px_-6px_rgb(138_75_0/0.3)]">
+        <div className="flex gap-2.5 rounded-xl bg-attention-soft px-3.5 py-3 text-[13px] text-attention-text shadow-[inset_0_0_0_1px_rgb(138_75_0/0.12),0_4px_12px_-6px_rgb(138_75_0/0.3)]">
           <Icon d="M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" size={18} width={2.2} />
           <span className="flex flex-col gap-0.5">
             <span className="font-semibold">{waiting.length === 1 ? "1 trip isn't confirmed yet" : `${waiting.length} trips aren't confirmed yet`}</span>
@@ -301,7 +301,7 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
           Today
         </button>
         <span className="flex-1" />
-        <div role="group" aria-label="Calendar view" className="flex rounded-sm bg-[#e3e3e8] p-[3px] inset-shadow-well">
+        <div role="group" aria-label="Calendar view" className="flex rounded-xl bg-[#e3e3e8] p-[3px] inset-shadow-well">
           {VIEWS.map((v) => (
             <button
               key={v}
@@ -310,7 +310,7 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                 setFrom(today);
               }}
               aria-pressed={v === view}
-              className={`h-[30px] rounded-sm px-3 text-[13.5px] ${v === view ? "bg-white font-semibold shadow-tab" : "font-medium"}`}
+              className={`h-[30px] rounded-[9px] px-3 text-[13.5px] ${v === view ? "bg-white font-semibold shadow-tab" : "font-medium"}`}
             >
               {v}
             </button>
@@ -368,7 +368,7 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                           onClick={() => onOpen(b.id)}
                           title={`${arriving ? `Arrives ${placeName(b.destination)}` : `Departs ${placeName(b.boardingAt ?? b.origin)}`} · ${routeLabel(b)}`}
                           style={{ background: arriving ? "transparent" : t.bg, color: t.fg }}
-                          className={`flex w-full flex-col rounded-sm px-1.5 py-0.5 leading-[15px] text-left transition-[filter,translate] duration-150 hover:-translate-y-px ${arriving ? "shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)]" : "shadow-chip"}`}
+                          className={`flex w-full flex-col rounded-lg px-1.5 py-0.5 leading-[15px] text-left transition-[filter,translate] duration-150 hover:-translate-y-px ${arriving ? "shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)]" : "shadow-chip"}`}
                         >
                           <span className="flex items-center gap-[5px]">
                             <span className="size-[7px] shrink-0 rounded-full border-[1.5px]" style={{ borderColor: t.dot, background: arriving ? "white" : t.dot }} />
@@ -403,11 +403,11 @@ export function DesktopCalendar({ onOpen, onAdd }: { onOpen: (id: string) => voi
                 Arrives
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="size-3 rounded-sm bg-brand-soft" />
+                <span className="size-3 rounded-xs bg-brand-soft" />
                 Confirmed
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="size-3 rounded-sm bg-attention-soft" />
+                <span className="size-3 rounded-xs bg-attention-soft" />
                 Waitlist or RAC
               </span>
               <span className="flex-1" />

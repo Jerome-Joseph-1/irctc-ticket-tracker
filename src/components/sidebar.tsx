@@ -30,7 +30,7 @@ function SyncState() {
   const state = idle ? { text: last ? `Synced ${ago(last).toLowerCase()}` : "Not synced yet", className: "bg-brand-soft text-brand-text", icon: paths.check } : states[current];
   const title = !offline?.of ? "No tickets to keep offline" : offline.saved === offline.of ? `All ${offline.of} ticket${offline.of > 1 ? "s" : ""} offline` : `${offline.saved} of ${offline.of} tickets offline`;
   return (
-    <div role="status" aria-live="polite" className={`flex items-center gap-2 rounded-sm p-2.5 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)] ${state.className}`}>
+    <div role="status" aria-live="polite" className={`flex items-center gap-2 rounded-xl p-2.5 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)] ${state.className}`}>
       <span className={current === "syncing" ? "animate-spin" : ""}>
         <Icon d={state.icon} size={16} width={2.6} />
       </span>
@@ -80,11 +80,11 @@ export function Sidebar({ tab, user, onTab, onAdd, onSearch }: { tab: Tab; user:
       >
         <Icon d={paths.search} size={15} width={2.4} />
         <input ref={search} aria-label="Search trips by train, station or PNR" placeholder="Search" className="min-w-0 flex-1 bg-transparent text-sm text-label outline-none" />
-        <kbd className="rounded-sm border border-separator px-1.5 font-sans text-[11px] font-semibold">⌘K</kbd>
+        <kbd className="rounded-[5px] border border-separator px-1.5 font-sans text-[11px] font-semibold">⌘K</kbd>
       </form>
       <button
         onClick={onAdd}
-        className="flex h-[42px] items-center justify-center gap-2 rounded-sm bg-brand text-[15px] font-semibold text-white shadow-press-green transition-[translate,box-shadow] duration-75 active:translate-y-[3px] active:shadow-none"
+        className="flex h-[42px] items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-semibold text-white shadow-press-green transition-[translate,box-shadow] duration-75 active:translate-y-[3px] active:shadow-none"
       >
         <Icon d={paths.plus} size={17} width={2.6} />
         Add ticket

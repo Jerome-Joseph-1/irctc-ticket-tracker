@@ -155,9 +155,9 @@ export function Trips({ onOpen, query = "", selected }: { onOpen: (id: string) =
     const waiting = (bookings ?? []).filter((b) => b.travelDate && b.travelDate >= today && !isConfirmed(b)).length;
     const upcoming = (bookings ?? []).filter((b) => b.travelDate && b.travelDate >= today).length;
     const past = (bookings ?? []).filter((b) => b.travelDate && b.travelDate < today).length;
-    const segment = (on: boolean) => `h-[30px] rounded-sm px-3.5 text-[13.5px] ${on ? "bg-white font-semibold shadow-tab" : "font-medium"}`;
+    const segment = (on: boolean) => `h-[30px] rounded-[9px] px-3.5 text-[13.5px] ${on ? "bg-white font-semibold shadow-tab" : "font-medium"}`;
     const filterChip = (on: boolean) =>
-      `flex h-[34px] items-center gap-1.5 rounded-sm border px-3 text-[13.5px] font-medium ${on ? "border-[#ffd199] bg-attention-soft font-semibold text-attention-text" : "border-separator bg-white"}`;
+      `flex h-[34px] items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-medium ${on ? "border-[#ffd199] bg-attention-soft font-semibold text-attention-text" : "border-separator bg-white"}`;
     const th = "px-2 pt-3 pb-2.5 text-left text-xs font-semibold text-secondary";
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-6 pt-[18px] pb-5">
@@ -180,7 +180,7 @@ export function Trips({ onOpen, query = "", selected }: { onOpen: (id: string) =
           </label>
         </header>
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="When" className="flex rounded-sm bg-[#e3e3e8] p-[3px] inset-shadow-well">
+          <div role="group" aria-label="When" className="flex rounded-xl bg-[#e3e3e8] p-[3px] inset-shadow-well">
             <button onClick={() => setFilters({ ...filters, past: false })} aria-pressed={!filters.past} className={segment(!filters.past)}>
               Upcoming
             </button>
@@ -275,7 +275,7 @@ export function Trips({ onOpen, query = "", selected }: { onOpen: (id: string) =
                       <td className="px-2 py-2.5">{b.travelClass ?? "—"}</td>
                       <td className="px-2 py-2.5">
                         {seats && (
-                          <span className="inline-flex h-[26px] items-center rounded-sm px-2 text-[12.5px] font-semibold whitespace-nowrap" style={{ background: t.bg, color: t.fg }}>
+                          <span className="inline-flex h-[26px] items-center rounded-full px-2.5 text-[12.5px] font-semibold whitespace-nowrap" style={{ background: t.bg, color: t.fg }}>
                             {seats}
                           </span>
                         )}
