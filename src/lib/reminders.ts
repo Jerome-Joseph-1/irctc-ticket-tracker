@@ -8,8 +8,8 @@ import { db } from "@/lib/db";
 import { bookings, pushSubscriptions, reminders } from "@/lib/db/schema";
 
 const HOUR = 60 * 60 * 1000;
-/** Reminders are queued this far ahead. The daily job runs every 24 hours and leads go up to 6. */
-const AHEAD = 36 * HOUR;
+/** Reminders are queued this far ahead. The daily job runs every 24 hours and leads go up to 48. */
+const AHEAD = 78 * HOUR;
 
 export const reminderMessage = z.strictObject({ bookingId: z.uuid(), endpoint: z.url(), sendAt: z.iso.datetime() });
 export type ReminderMessage = z.infer<typeof reminderMessage>;
@@ -60,8 +60,18 @@ const departure = (travelDate: string | null, data: unknown) => {
 };
 
 /**
- * Queues a reminder for every trip leaving within 36 hours, once per device and departure time.
- * Runs after a booking or subscription changes, and daily for everyone. Safe to run again.
+ * When to remind before `departs`, one time per lead. Of the times already past, only the latest
+ * stays, so a trip added late gets one reminder at once and never a burst of them.
+ */
+export function reminderTimes(departs: Date, leadHours: number[], now = Date.now()) {
+  const times = leadHours.map((h) => departs.getTime() - h * HOUR);
+  const latestPast = Math.max(...times.filter((t) => t <= now));
+  return times.filter((t) => t > now || t === latestPast).map((t) => new Date(t));
+}
+
+/**
+ * Queues the reminders for every trip leaving within 78 hours, once per device, departure time and
+ * lead time. Runs after a booking or subscription changes, and daily for everyone. Safe to run again.
  */
 export async function scheduleReminders({ userId, publish = qstash() }: { userId?: string; publish?: Publish } = {}) {
   if (!publish) return 0;
@@ -70,32 +80,34 @@ export async function scheduleReminders({ userId, publish = qstash() }: { userId
     .select({ id: bookings.id, travelDate: bookings.travelDate, data: bookings.data, endpoint: pushSubscriptions.endpoint, leadHours: pushSubscriptions.leadHours })
     .from(bookings)
     .innerJoin(pushSubscriptions, eq(pushSubscriptions.userId, bookings.userId))
-    .where(and(isNull(bookings.deletedAt), between(bookings.travelDate, today, plusDays(today, 2)), userId ? eq(bookings.userId, userId) : undefined));
+    .where(and(isNull(bookings.deletedAt), between(bookings.travelDate, today, plusDays(today, 4)), userId ? eq(bookings.userId, userId) : undefined));
   let queued = 0;
   for (const row of rows) {
     const departs = departure(row.travelDate, row.data);
     if (!departs || departs.getTime() <= Date.now() || departs.getTime() - Date.now() > AHEAD) continue;
-    const sendAt = new Date(departs.getTime() - row.leadHours * HOUR);
-    const key = { bookingId: row.id, endpoint: row.endpoint, sendAt };
-    const [added] = await db.insert(reminders).values(key).onConflictDoNothing().returning();
-    if (!added) continue;
-    try {
-      await publish({ ...key, sendAt: sendAt.toISOString() }, sendAt);
-      queued++;
-    } catch (error) {
-      await db.delete(reminders).where(and(eq(reminders.bookingId, row.id), eq(reminders.endpoint, row.endpoint), eq(reminders.sendAt, sendAt)));
-      throw error;
+    for (const sendAt of reminderTimes(departs, row.leadHours)) {
+      const key = { bookingId: row.id, endpoint: row.endpoint, sendAt };
+      const [added] = await db.insert(reminders).values(key).onConflictDoNothing().returning();
+      if (!added) continue;
+      try {
+        await publish({ ...key, sendAt: sendAt.toISOString() }, sendAt);
+        queued++;
+      } catch (error) {
+        await db.delete(reminders).where(and(eq(reminders.bookingId, row.id), eq(reminders.endpoint, row.endpoint), eq(reminders.sendAt, sendAt)));
+        throw error;
+      }
     }
   }
   return queued;
 }
 
-/** "in 3 hours", "in 40 min". */
+/** "in 2 days", "in 3 hours", "in 40 min". */
 function leavesIn(ms: number) {
   const minutes = Math.round(ms / 60000);
   if (minutes < 60) return `in ${minutes} min`;
   const hours = Math.round(minutes / 60);
-  return `in ${hours} hour${hours > 1 ? "s" : ""}`;
+  if (hours < 36) return `in ${hours} hour${hours > 1 ? "s" : ""}`;
+  return `in ${Math.round(hours / 24)} days`;
 }
 
 /**
@@ -110,7 +122,7 @@ export async function sendReminder(message: ReminderMessage, send: Send = webPus
     .where(and(eq(bookings.id, message.bookingId), isNull(bookings.deletedAt)));
   const departs = row && departure(row.travelDate, row.data);
   if (!row || !departs || departs.getTime() <= Date.now()) return "skipped";
-  if (departs.getTime() - row.subscription.leadHours * HOUR !== new Date(message.sendAt).getTime()) return "skipped";
+  if (!row.subscription.leadHours.some((h) => departs.getTime() - h * HOUR === new Date(message.sendAt).getTime())) return "skipped";
 
   const { serviceNumber, departureTime, origin, boardingAt } = row.data as Fields;
   const station = (boardingAt ?? origin)?.name ?? (boardingAt ?? origin)?.code;

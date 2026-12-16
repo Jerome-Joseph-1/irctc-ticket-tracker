@@ -68,13 +68,13 @@ export const pushSubscriptions = pgTable(
     userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
     p256dh: text("p256dh").notNull(),
     auth: text("auth").notNull(),
-    leadHours: integer("lead_hours").notNull(),
+    leadHours: integer("lead_hours").array().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("push_subscriptions_user_idx").on(t.userId)],
 );
 
-/** Reminders handed to QStash, so each device gets one per booking and departure time. */
+/** Reminders handed to QStash, so each device gets one per booking, departure time and lead time. */
 export const reminders = pgTable(
   "reminders",
   {

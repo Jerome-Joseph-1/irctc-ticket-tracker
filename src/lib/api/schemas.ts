@@ -75,8 +75,12 @@ export const findPlaces = z.strictObject({ kind, q: query });
 export type Place = S["Place"];
 export type ServiceMatch = S["ServiceMatch"];
 
+/** The hours before departure a device can be reminded at. */
+export const LEAD_HOURS = [1, 3, 6, 12, 18, 24, 48] as const;
+export type LeadHours = (typeof LEAD_HOURS)[number];
+
 export const pushSubscription = z.strictObject({
   endpoint: z.url().max(1000),
   keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
-  leadHours: z.union([z.literal(1), z.literal(3), z.literal(6)]),
+  leadHours: z.array(z.literal(LEAD_HOURS)).min(1).refine((hours) => new Set(hours).size === hours.length),
 }) satisfies z.ZodType<S["PushSubscription"]>;

@@ -28,7 +28,7 @@ export interface StoredFile {
 export interface Meta {
   /**
    * `schedulesCheckedAt`: last daily timetable check. `schedulesMissing`: `kind:number` the source lacked then.
-   * `reminders`: the lead time in hours while this device gets reminders.
+   * `reminders`: the lead times in hours while this device gets reminders (one number on older versions).
    */
   key: "cursor" | "user" | "lastSyncedAt" | "schedulesCheckedAt" | "schedulesMissing" | "reminders";
   value: unknown;

@@ -13,7 +13,7 @@ import * as job from "../jobs/reminder/route";
 import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { WebPushError } from "web-push";
-import { type ReminderMessage, scheduleReminders, sendReminder } from "@/lib/reminders";
+import { type ReminderMessage, reminderTimes, scheduleReminders, sendReminder } from "@/lib/reminders";
 import { pushSubscriptions } from "@/lib/db/schema";
 import { documentKey, readObject } from "@/lib/storage";
 import { params, pdf, request, sha256, signIn } from "../../../../test/api";
@@ -457,7 +457,7 @@ describe("reminders", () => {
   const trip = { ...ticket, travelDate: format(leaves, "yyyy-MM-dd"), departureTime: format(leaves, "HH:mm"), boardingAt: { code: "BVI", name: "Borivali" } };
 
   it("queues one reminder per device and departure, and sends only what still holds", async () => {
-    expect((await subscribe(alice, { endpoint, keys, leadHours: 1 })).status).toBe(204);
+    expect((await subscribe(alice, { endpoint, keys, leadHours: [1] })).status).toBe(204);
     const id = randomUUID();
     await put(alice, id, trip);
 
@@ -489,9 +489,39 @@ describe("reminders", () => {
     expect(await sendReminder(queued.at(-1)![0], send)).toBe("skipped");
   });
 
+  it("queues a reminder for each lead time, and one at once for those already past", async () => {
+    const many = `https://push.example/${randomUUID()}`;
+    expect((await subscribe(bob, { endpoint: many, keys, leadHours: [1, 6, 12, 48] })).status).toBe(204);
+    // Leaves in 3 days: every lead time is still ahead.
+    const far = new TZDate(Date.now() + 60 * 60 * 60 * 1000, "Asia/Kolkata");
+    const id = randomUUID();
+    await put(bob, id, { ...trip, travelDate: format(far, "yyyy-MM-dd"), departureTime: format(far, "HH:mm") });
+    const queued: ReminderMessage[] = [];
+    await scheduleReminders({ publish: async (m) => void queued.push(m), userId: await userIdOf(bob) });
+    const mine = queued.filter((m) => m.bookingId === id && m.endpoint === many);
+    expect(mine).toHaveLength(4);
+
+    const sent: string[] = [];
+    expect(await sendReminder(mine.at(-1)!, async (_s, payload) => void sent.push(payload))).toBe("sent");
+    expect(JSON.parse(sent[0]).title).toBe("Train 12951 leaves in 3 days");
+
+    // A device that drops a lead time skips its queued reminder.
+    await subscribe(bob, { endpoint: many, keys, leadHours: [1, 6, 12] });
+    expect(await sendReminder(mine.at(-1)!, async () => {})).toBe("skipped");
+  });
+
+  it("keeps only the latest reminder time that has already passed", () => {
+    const hour = 60 * 60 * 1000;
+    const departs = new Date(Date.UTC(2026, 0, 2, 12));
+    const at = (hours: number) => reminderTimes(departs, [1, 3, 6, 12, 48], departs.getTime() - hours * hour).map((d) => (departs.getTime() - d.getTime()) / hour);
+    expect(at(72)).toEqual([1, 3, 6, 12, 48]);
+    expect(at(10)).toEqual([1, 3, 6, 12]);
+    expect(at(2)).toEqual([1, 3]);
+  });
+
   it("forgets a device the push service no longer knows", async () => {
     const gone = `https://push.example/${randomUUID()}`;
-    await subscribe(bob, { endpoint: gone, keys, leadHours: 3 });
+    await subscribe(bob, { endpoint: gone, keys, leadHours: [3] });
     const id = randomUUID();
     await put(bob, id, trip);
     const queued: ReminderMessage[] = [];
@@ -499,12 +529,12 @@ describe("reminders", () => {
     const expired = async () => {
       throw new WebPushError("Gone", 410, {}, "", gone);
     };
-    expect(await sendReminder(queued.find((m) => m.bookingId === id)!, expired)).toBe("gone");
+    expect(await sendReminder(queued.find((m) => m.bookingId === id && m.endpoint === gone)!, expired)).toBe("gone");
     expect(await db.query.pushSubscriptions.findFirst({ where: eq(pushSubscriptions.endpoint, gone) })).toBeUndefined();
   });
 
   it("validates subscriptions, lets only the owner remove one, and refuses unsigned deliveries", async () => {
-    expect((await subscribe(alice, { endpoint, keys, leadHours: 2 })).status).toBe(400);
+    for (const leadHours of [2, [2], [], [1, 1], 3]) expect((await subscribe(alice, { endpoint, keys, leadHours })).status).toBe(400);
     const remove = (cookie: string) => subscription.DELETE(request("DELETE", "/push/subscription", { cookie, body: { endpoint } }), params({}));
     expect((await remove(bob)).status).toBe(204);
     expect(await db.query.pushSubscriptions.findFirst({ where: eq(pushSubscriptions.endpoint, endpoint) })).toBeDefined();

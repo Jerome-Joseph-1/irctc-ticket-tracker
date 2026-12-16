@@ -1,3 +1,4 @@
+import type { LeadHours } from "@/lib/api/schemas";
 import { api } from "./api";
 import { db, setMeta } from "./db";
 
@@ -34,8 +35,8 @@ export const canRemind = () =>
 
 const pushSubscription = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
 
-/** Turns reminders on for this device, or changes the lead time. False when notifications are not allowed. */
-export async function enableReminders(leadHours: 1 | 3 | 6) {
+/** Turns reminders on for this device, or changes the lead times. False when notifications are not allowed. */
+export async function enableReminders(leadHours: LeadHours[]) {
   if ((await Notification.requestPermission()) !== "granted") return false;
   const registration = await navigator.serviceWorker.ready;
   const subscription = (await registration.pushManager.getSubscription()) ?? (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKey }));

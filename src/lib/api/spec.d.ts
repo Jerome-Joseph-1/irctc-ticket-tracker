@@ -245,10 +245,11 @@ export interface paths {
         };
         get?: never;
         /**
-         * Turn on reminders for this device, or change its lead time
+         * Turn on reminders for this device, or change its lead times
          * @description Saves the device's Web Push subscription. Before each trip with a departure time, the
-         *     device gets a notification `leadHours` before departure, with the train number, time and
-         *     station only. Idempotent; the endpoint identifies the device.
+         *     device gets a notification at each of the `leadHours` before departure, with the train
+         *     number, time and station only. When a trip is added after some lead times have passed,
+         *     only the latest of those is sent, at once. Idempotent; the endpoint identifies the device.
          */
         put: operations["putPushSubscription"];
         post?: never;
@@ -493,8 +494,7 @@ export interface components {
                 p256dh: string;
                 auth: string;
             };
-            /** @enum {integer} */
-            leadHours: 1 | 3 | 6;
+            leadHours: (1 | 3 | 6 | 12 | 18 | 24 | 48)[];
         };
     };
     responses: {

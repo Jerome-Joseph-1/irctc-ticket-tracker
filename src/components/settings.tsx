@@ -3,6 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { toast } from "sonner";
+import { LEAD_HOURS, type LeadHours } from "@/lib/api/schemas";
 import { db, getMeta } from "@/lib/client/db";
 import { ago, sizeLabel } from "@/lib/client/format";
 import { useDesktop, useSyncStatus } from "@/lib/client/hooks";
@@ -55,16 +56,15 @@ function ActionRow({ label, onRun }: { label: string; onRun: () => Promise<unkno
   );
 }
 
-const LEADS = [1, 3, 6] as const;
-
 function Reminders({ desktop }: { desktop: boolean }) {
-  const lead = useLiveQuery(() => getMeta<1 | 3 | 6 | null>("reminders"));
+  const stored = useLiveQuery(() => getMeta<LeadHours[] | LeadHours | null>("reminders"));
+  const lead = stored ? [stored].flat() : null;
   const [busy, setBusy] = useState(false);
   const [denied, setDenied] = useState(() => typeof Notification !== "undefined" && Notification.permission === "denied");
   const supported = canRemind();
   const iPhoneBrowser = typeof navigator !== "undefined" && /iPhone|iPad/.test(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches;
 
-  const change = async (next: 1 | 3 | 6 | null) => {
+  const change = async (next: LeadHours[] | null) => {
     setBusy(true);
     try {
       if (next === null) await disableReminders();
@@ -94,25 +94,29 @@ function Reminders({ desktop }: { desktop: boolean }) {
         role="switch"
         checked={Boolean(lead)}
         disabled={!supported || busy}
-        onChange={(e) => change(e.target.checked ? (lead ?? 3) : null)}
+        onChange={(e) => change(e.target.checked ? (lead ?? [3]) : null)}
         className="peer sr-only"
       />
       <span aria-hidden className="relative h-[31px] w-[51px] shrink-0 rounded-full bg-separator transition-colors peer-checked:bg-brand peer-focus-visible:ring-2 peer-focus-visible:ring-link after:absolute after:top-0.5 after:left-0.5 after:size-[27px] after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
     </>
   );
   const leads = (
-    <span role="group" aria-label="Before departure" className="flex rounded-[9px] bg-[#eeeef0] p-0.5 lg:gap-0.5 lg:rounded-[10px] lg:bg-[#e6e6eb] lg:p-[3px]">
-      {LEADS.map((h) => (
-        <button
-          key={h}
-          disabled={busy}
-          onClick={() => h !== lead && change(h)}
-          aria-pressed={h === lead}
-          className={`h-7 rounded-[7px] px-3 text-[13px] font-medium lg:h-[30px] lg:rounded-lg lg:px-3.5 lg:text-sm lg:font-semibold ${h === lead ? "bg-white shadow-sm" : "text-secondary"}`}
-        >
-          {h} h
-        </button>
-      ))}
+    <span role="group" aria-label="Before departure" className="flex flex-wrap gap-2">
+      {LEAD_HOURS.map((h) => {
+        const on = Boolean(lead?.includes(h));
+        return (
+          <button
+            key={h}
+            // The last lead time stays: the switch turns reminders off.
+            disabled={busy || (on && lead!.length === 1)}
+            onClick={() => change(on ? lead!.filter((x) => x !== h) : LEAD_HOURS.filter((x) => x === h || lead?.includes(x)))}
+            aria-pressed={on}
+            className={`h-8 min-w-12 rounded-full px-3 text-sm font-semibold transition-colors ${on ? "bg-brand text-white" : "bg-grouped text-secondary"}`}
+          >
+            {h} h
+          </button>
+        );
+      })}
     </span>
   );
 
@@ -129,8 +133,8 @@ function Reminders({ desktop }: { desktop: boolean }) {
           {toggle}
         </label>
         {lead && (
-          <div className="flex items-center justify-between gap-3 text-[15px]">
-            <span>How early</span>
+          <div className="flex flex-col gap-2 text-[15px]">
+            <span>How early (pick one or more)</span>
             {leads}
           </div>
         )}
@@ -152,8 +156,8 @@ function Reminders({ desktop }: { desktop: boolean }) {
           {toggle}
         </label>
         {lead && (
-          <div className={row}>
-            <span className="flex-1 text-[17px]">Before departure</span>
+          <div className="flex flex-col gap-2.5 border-b-[0.5px] border-separator py-3 last:border-b-0">
+            <span className="text-[17px]">Before departure (pick one or more)</span>
             {leads}
           </div>
         )}

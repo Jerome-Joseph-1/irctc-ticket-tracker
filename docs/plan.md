@@ -166,11 +166,14 @@ Runs on the device. The server never reads PDF content.
 ## 10. Reminders
 
 - Web Push (`web-push`, VAPID). On iPhone this needs the app on the Home Screen (iOS 16.4+).
-  Settings turns reminders on per device with a lead time of 1, 3 or 6 hours (default 3).
+  Settings turns reminders on per device with one or more lead times: 1, 3, 6, 12, 18, 24 or 48
+  hours (default 3).
 - Each device's subscription is a row in `push_subscriptions`. When a booking or subscription
   changes, and in the daily job, the server queues a QStash message for every trip leaving within
-  36 hours, at departure minus the lead time. `reminders` records what was queued, so each device
-  gets one reminder per booking and departure time.
+  78 hours (the longest lead plus a day and a margin), at departure minus each lead time. Of the
+  times already past when a trip is added, only the latest is queued, to send at once.
+  `reminders` records what was queued, so each device gets one reminder per booking, departure
+  time and lead time.
 - QStash calls `/api/jobs/reminder` (signature checked). The server re-checks the booking, its
   departure and the device before sending, so edits and deletes need no cancelling. The push TTL
   runs to departure, so a late reminder is dropped. A device the push service no longer knows is
