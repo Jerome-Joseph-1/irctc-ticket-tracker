@@ -193,3 +193,52 @@ body {
     --zoom: 2.6;
   }
 }
+
+/*
+ * Round watches (Wear OS): a small, nearly square screen. The phone layout is drawn smaller in a
+ * round frame: lists scroll through the middle of the circle, every surface and control is round,
+ * and the tab bar is a pill of icons at the bottom. Lengths are divided by the zoom: 25vw is 15%.
+ */
+@media (max-width: 320px) and (min-aspect-ratio: 4/5) and (max-aspect-ratio: 5/4) {
+  html {
+    zoom: 0.6;
+  }
+  body {
+    background: #000;
+  }
+  .app-column {
+    height: 100% !important;
+    position: relative;
+    clip-path: circle(50%);
+    padding: 10vh 12vw 0;
+  }
+  .app-column .overflow-y-auto {
+    padding: 4vh 8vw 30vh !important;
+  }
+  .app-column :is(h1, h2) {
+    text-align: center;
+  }
+  .app-column :is(.card, [class*="rounded-"]) {
+    border-radius: 36px !important;
+  }
+  .app-column :is(button, input, select, [class*="rounded-"]:not(.card):not(div, section)) {
+    border-radius: 9999px !important;
+  }
+  .tab-bar {
+    position: absolute;
+    bottom: 6vh;
+    z-index: 10;
+    left: 24vw;
+    right: 24vw;
+    padding: 0 8px !important;
+    border: 0 !important;
+    border-radius: 9999px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  }
+  .tab-bar button {
+    height: 64px;
+    justify-content: center;
+    padding: 0 !important;
+    font-size: 0;
+  }
+}

@@ -147,7 +147,7 @@ export const tabs: { id: Tab; label: string; icon: string }[] = [
 
 export function TabBar({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
   return (
-    <nav className="grid shrink-0 grid-cols-5 border-t-[0.5px] border-[#c6c6c8] bg-[#f9f9f9]/95 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur">
+    <nav className="tab-bar grid shrink-0 grid-cols-5 border-t-[0.5px] border-[#c6c6c8] bg-[#f9f9f9]/95 pb-[max(env(safe-area-inset-bottom),12px)] backdrop-blur">
       {tabs.map((t) => (
         <button
           key={t.id}

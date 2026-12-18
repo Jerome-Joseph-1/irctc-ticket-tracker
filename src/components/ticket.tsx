@@ -15,7 +15,7 @@ function Field({ label, value, big, sub }: { label: string; value: string; big?:
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="text-[15px] text-secondary">{label}</span>
-      <span className={`font-bold tabular-nums ${big ? "text-[34px] leading-tight" : "text-xl"}`}>{value || "—"}</span>
+      <span className={`font-bold tabular-nums ${big ? "text-[34px] leading-tight max-[320px]:text-[26px]" : "text-xl"}`}>{value || "—"}</span>
       {sub && <span className="truncate text-[15px] text-secondary">{sub}</span>}
     </div>
   );
