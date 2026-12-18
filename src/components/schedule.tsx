@@ -1,7 +1,7 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Schedule as Timetable } from "@/lib/api/schemas";
 import type { LocalBooking } from "@/lib/client/db";
 import { placeName } from "@/lib/client/format";
@@ -20,7 +20,54 @@ export function useStops(booking: LocalBooking | undefined) {
   const stops = schedule.stops;
   const board = stopOf(stops, (booking.boardingAt ?? booking.origin)?.code);
   const leave = stopOf(stops, booking.destination?.code, Math.max(board, 0));
-  return { schedule, stops, board, leave, mine: board >= 0 && leave > board };
+  const mine = board >= 0 && leave > board;
+  // The order the train has where the traveller boards: it can change where the train reverses.
+  const coaches = stops[mine ? board : 0]?.coaches ?? [];
+  return { schedule, stops, board, leave, mine, coaches };
+}
+
+/** The traveller's coaches, from each traveller's latest status. */
+export const coachesOf = (booking: LocalBooking) => [
+  ...new Set((booking.travellers ?? []).map((t) => (t.currentStatus ?? t.bookingStatus)?.coach).filter((coach): coach is string => !!coach)),
+];
+
+/**
+ * Coach position: the coaches in order from the front, numbered from the engine, with `yours` in green.
+ * Scrolls sideways to the first of `yours`.
+ */
+export function Coaches({ coaches, yours = [] }: { coaches: string[]; yours?: string[] }) {
+  const first = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const coach = first.current;
+    if (coach) coach.parentElement!.scrollLeft = coach.offsetLeft - coach.parentElement!.offsetLeft - (coach.parentElement!.clientWidth - coach.offsetWidth) / 2;
+  }, [coaches]);
+  const engine = coaches[0] === "ENG";
+  const number = (i: number) => (engine ? i : i + 1);
+  const mine = coaches.flatMap((coach, i) => (yours.includes(coach) ? [`${coach} is coach ${number(i)}`] : []));
+  const firstMine = coaches.findIndex((coach) => yours.includes(coach));
+  return (
+    <div className="flex flex-col gap-2">
+      <ol aria-label="Coach position" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+        {coaches.map((coach, i) => {
+          const yoursHere = yours.includes(coach);
+          const front = engine && i === 0;
+          return (
+            <li key={i} ref={i === firstMine ? first : undefined} aria-current={yoursHere || undefined} className="flex shrink-0 flex-col items-center gap-0.5">
+              <span className="text-[11px] text-secondary tabular-nums">{front ? "" : number(i)}</span>
+              <span
+                className={`flex h-8 min-w-11 items-center justify-center rounded-md px-1.5 text-[13px] font-semibold ${front ? "rounded-l-2xl bg-label text-white" : yoursHere ? "bg-brand text-white" : "bg-grouped"}`}
+              >
+                {coach}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <span className="text-[13px] text-secondary">
+        {mine.length ? `${mine.join(", ")} from the ${engine ? "engine" : "front"}. ` : ""}Coach order can change on the day.
+      </span>
+    </div>
+  );
 }
 
 /** Stops with arrival and departure times; the `board` and `leave` stops (indexes in `stops`, or -1) in bold. */

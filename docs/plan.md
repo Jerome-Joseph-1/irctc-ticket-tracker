@@ -154,6 +154,10 @@ Runs on the device. The server never reads PDF content.
   the older copy.
 - IRCTC source: RailRadar train details (`haltsOnly=true`) with `RAILRADAR_API_KEY`. Without a key,
   local development and tests use a sample of train 12951.
+- Coach position (the order of coaches from the engine) comes with each stop of the timetable, as
+  it can change where a train reverses. The Ticket screen shows it at the boarding station with the
+  travellers' coaches marked; the Schedules tab shows it too. It rides in the same cached
+  timetable, so it costs no extra calls.
 - The Ticket screen shows the traveller's stops, with all stops one tap away. The ticket's own
   departure and arrival stay as printed.
 - **Schedules tab.** Anyone can look up a train that is not on their tickets: by number or name

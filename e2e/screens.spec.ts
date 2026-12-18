@@ -53,6 +53,8 @@ async function expectScrolls(page: Page) {
 async function checkTicket(page: Page) {
   await expect(page.getByRole("heading", { name: /Mumbai Central → New Delhi/ }).first()).toBeVisible();
   await expect(page.getByText("Test Passenger").first()).toBeVisible();
+  // Coach position from the timetable, with the travellers' coach counted from the engine.
+  await expect(page.getByText("B4 is coach 6 from the engine.", { exact: false }).first()).toBeVisible();
   await expectUsable(page);
   // A short laptop screen, so the desktop ticket has to scroll too.
   const size = page.viewportSize()!;
@@ -129,6 +131,7 @@ test.describe("Schedules", () => {
     await page.getByLabel("Train number or name", { exact: true }).fill("12951");
     await page.getByRole("button", { name: /12951/ }).first().click();
     await expect(page.getByText("Ratlam Jn")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Coach position" })).toBeVisible();
     await expectUsable(page);
   });
 

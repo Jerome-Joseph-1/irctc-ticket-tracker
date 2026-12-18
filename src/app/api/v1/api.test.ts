@@ -405,6 +405,7 @@ describe("schedules", () => {
     expect(schedules).toHaveLength(1);
     expect(schedules[0]).toMatchObject({ kind: "rail.in.irctc", serviceNumber: "12951", runsOn: expect.arrayContaining(["MON"]) });
     expect(schedules[0].stops.at(0)).toMatchObject({ seq: 1, place: { code: "MMCT" }, arrival: null, dayOffset: 0 });
+    expect(schedules[0].stops.at(0).coaches).toEqual(expect.arrayContaining(["ENG", "B5", "A1"]));
     expect(schedules[0].stops.at(-1)).toMatchObject({ place: { code: "NDLS" }, departure: null, dayOffset: 1 });
 
     const again = await (await ask(bob, { kind: "rail.in.irctc", services: [{ serviceNumber: "12951", etag: schedules[0].etag }] })).json();

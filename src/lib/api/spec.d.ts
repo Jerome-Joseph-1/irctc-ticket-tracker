@@ -433,6 +433,8 @@ export interface components {
             departure?: string | null;
             /** @description Days after the service's start date */
             dayOffset: number;
+            /** @description Coach position: the service's coaches in order from the front as it leaves this stop (for Indian Railways, from the engine, `ENG`). The order can change at a stop where the service reverses. Absent when the source does not know it. */
+            coaches?: string[];
         };
         Schedule: {
             kind: components["schemas"]["Kind"];

@@ -23,7 +23,8 @@
     },
     "isHalt": true,
     "departure": "17:00",
-    "departureDay": 1
+    "departureDay": 1,
+    "coachPosition": "ENG-LPR-BE1-B1-B2-B3-B4-B5-B6-B7-B8-B9-B10-B11-PC-H1-A1-A2-A3-A4-A5-LPR-VP"
    },
    {
     "sequence": 18,
@@ -35,7 +36,8 @@
     "arrival": "17:20",
     "arrivalDay": 1,
     "departure": "17:22",
-    "departureDay": 1
+    "departureDay": 1,
+    "coachPosition": "ENG-LPR-BE1-B1-B2-B3-B4-B5-B6-B7-B8-B9-B10-B11-PC-H1-A1-A2-A3-A4-A5-LPR-VP"
    },
    {
     "sequence": 59,
@@ -47,7 +49,8 @@
     "arrival": "19:43",
     "arrivalDay": 1,
     "departure": "19:48",
-    "departureDay": 1
+    "departureDay": 1,
+    "coachPosition": "ENG-LPR-BE1-B1-B2-B3-B4-B5-B6-B7-B8-B9-B10-B11-PC-H1-A1-A2-A3-A4-A5-LPR-VP"
    },
    {
     "sequence": 83,
@@ -59,7 +62,8 @@
     "arrival": "21:06",
     "arrivalDay": 1,
     "departure": "21:16",
-    "departureDay": 1
+    "departureDay": 1,
+    "coachPosition": "ENG-LPR-BE1-B1-B2-B3-B4-B5-B6-B7-B8-B9-B10-B11-PC-H1-A1-A2-A3-A4-A5-LPR-VP"
    },
    {
     "sequence": 120,
@@ -71,7 +75,8 @@
     "arrival": "00:25",
     "arrivalDay": 2,
     "departure": "00:28",
-    "departureDay": 2
+    "departureDay": 2,
+    "coachPosition": "ENG-LPR-BE1-B1-B2-B3-B4-B5-B6-B7-B8-B9-B10-B11-PC-H1-A1-A2-A3-A4-A5-LPR-VP"
    },
    {
     "sequence": 126,
@@ -83,7 +88,8 @@
     "arrival": "01:08",
     "arrivalDay": 2,
     "departure": "01:10",
-    "departureDay": 2
+    "departureDay": 2,
+    "coachPosition": "ENG-LPR-BE1-B1-B2-B3-B4-B5-B6-B7-B8-B9-B10-B11-PC-H1-A1-A2-A3-A4-A5-LPR-VP"
    },
    {
     "sequence": 153,
@@ -95,7 +101,8 @@
     "arrival": "03:15",
     "arrivalDay": 2,
     "departure": "03:20",
-    "departureDay": 2
+    "departureDay": 2,
+    "coachPosition": "ENG-LPR-BE1-B1-B2-B3-B4-B5-B6-B7-B8-B9-B10-B11-PC-H1-A1-A2-A3-A4-A5-LPR-VP"
    },
    {
     "sequence": 220,
@@ -105,7 +112,8 @@
     },
     "isHalt": true,
     "arrival": "08:32",
-    "arrivalDay": 2
+    "arrivalDay": 2,
+    "coachPosition": "ENG-LPR-BE1-B1-B2-B3-B4-B5-B6-B7-B8-B9-B10-B11-PC-H1-A1-A2-A3-A4-A5-LPR-VP"
    }
   ]
  }

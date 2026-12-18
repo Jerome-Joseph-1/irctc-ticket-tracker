@@ -8,7 +8,7 @@ import { dayLabel, dayWord, duration, isConfirmed, leavesIn, personName, placeNa
 import { useBooking, useDesktop, useHasFile, useNow } from "@/lib/client/hooks";
 import { openPdf } from "@/lib/client/platform";
 import { plusDays, todayInIndia } from "@/lib/dates";
-import { Schedule, ScheduleCard, useStops } from "./schedule";
+import { Coaches, coachesOf, Schedule, ScheduleCard, useStops } from "./schedule";
 import { BigButton, Card, Icon, paths } from "./ui";
 
 function Field({ label, value, big, sub }: { label: string; value: string; big?: boolean; sub?: string }) {
@@ -160,6 +160,12 @@ export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "c
               {!isConfirmed(booking) && <p className="border-t border-[#f0f0f3] py-2.5 text-[13px] text-secondary">Status as printed on the ticket. Check IRCTC for the latest.</p>}
             </section>
           )}
+          {!!stops?.coaches.length && (
+            <section className="card flex flex-col gap-3 px-5 py-[18px]">
+              <h2 className="text-lg font-bold">Coach position</h2>
+              <Coaches coaches={stops.coaches} yours={coachesOf(booking)} />
+            </section>
+          )}
           <ScheduleCard booking={booking} />
         </div>
       </div>
@@ -229,6 +235,15 @@ export function Ticket({ id, from: tab, onBack, onEdit }: { id: string; from: "c
               })}
             </Card>
             {!isConfirmed(booking) && <span className="px-1 text-[13px] text-secondary">Status as printed on the ticket. Check IRCTC for the latest.</span>}
+          </div>
+        )}
+
+        {!!stops?.coaches.length && (
+          <div className="flex flex-col gap-2.5">
+            <h2 className="text-[22px] font-bold">Coach position</h2>
+            <Card className="p-4">
+              <Coaches coaches={stops.coaches} yours={coachesOf(booking)} />
+            </Card>
           </div>
         )}
 

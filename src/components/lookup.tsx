@@ -12,7 +12,7 @@ import { dayLabel, dayWord, placeName } from "@/lib/client/format";
 import { useBookings } from "@/lib/client/hooks";
 import { plusDays, todayInIndia } from "@/lib/dates";
 import { providers } from "@/providers";
-import { StopList } from "./schedule";
+import { Coaches, coachesOf, StopList } from "./schedule";
 import { Icon, Spinner, paths } from "./ui";
 
 /** The first ticket type whose source can be searched. */
@@ -82,6 +82,12 @@ function Timetable({ service, from, to, onBack }: { service: ServiceMatch; from?
         <h2 className="text-[26px] leading-tight font-extrabold tracking-tight">{schedule?.serviceName ?? service.serviceName}</h2>
         <span className="text-[15px] text-secondary">{runsLabel(schedule?.runsOn ?? service.runsOn)}</span>
       </div>
+      {!!stops[Math.max(board, 0)]?.coaches?.length && (
+        <section className="card mb-4 flex flex-col gap-3 px-5 py-[18px]">
+          <h3 className="text-lg font-bold">Coach position</h3>
+          <Coaches coaches={stops[Math.max(board, 0)].coaches!} />
+        </section>
+      )}
       {schedule ? (
         <section className="card flex flex-col gap-2 px-5 py-[18px]">
           <div className="flex items-baseline justify-between">
@@ -112,6 +118,7 @@ function TimetableTable({ service, from, to, trip, onOpen }: { service: ServiceM
   const leaveCode = to ?? trip?.destination?.code;
   const leave = leaveCode ? stops.findIndex((s, i) => i > board && s.place.code === leaveCode) : -1;
   const start = trip?.travelDate && board >= 0 ? plusDays(trip.travelDate, -stops[board].dayOffset) : null;
+  const coaches = stops[Math.max(board, 0)]?.coaches;
   const runs: string[] = schedule?.runsOn ?? service.runsOn ?? [];
   const today = todayInIndia();
   const th = "px-2.5 py-2.5 text-xs font-semibold text-secondary";
@@ -150,6 +157,12 @@ function TimetableTable({ service, from, to, trip, onOpen }: { service: ServiceM
           <button onClick={() => onOpen(trip.id)} className="font-semibold text-link">
             Open trip
           </button>
+        </div>
+      )}
+      {!!coaches?.length && (
+        <div className="mx-[22px] mt-3 flex flex-col gap-1.5">
+          <h3 className="text-xs font-semibold text-secondary">Coach position</h3>
+          <Coaches coaches={coaches} yours={trip ? coachesOf(trip) : []} />
         </div>
       )}
       {schedule ? (

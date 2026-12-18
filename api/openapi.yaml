@@ -1036,6 +1036,16 @@ components:
           minimum: 0
           maximum: 5
           description: Days after the service's start date
+        coaches:
+          type: array
+          description: >-
+            Coach position: the service's coaches in order from the front as it leaves this stop
+            (for Indian Railways, from the engine, `ENG`). The order can change at a stop where the
+            service reverses. Absent when the source does not know it.
+          maxItems: 60
+          items:
+            type: string
+            maxLength: 8
 
     Schedule:
       type: object

@@ -16,6 +16,7 @@ const response = z.object({
         arrivalDay: z.int().optional(),
         departure: time,
         departureDay: z.int().optional(),
+        coachPosition: z.string().optional(),
       }),
     ),
   }),
@@ -35,6 +36,7 @@ export function toTimetable(body: unknown): Timetable {
         arrival: stop.arrival ?? null,
         departure: stop.departure ?? null,
         dayOffset: (stop.arrivalDay ?? stop.departureDay ?? 1) - 1,
+        ...(stop.coachPosition && { coaches: stop.coachPosition.split("-") }),
       })),
   };
 }
