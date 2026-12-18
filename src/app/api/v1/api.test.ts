@@ -481,8 +481,8 @@ describe("reminders", () => {
     expect(sent[0]).not.toMatch(/Asha|4521678903/);
 
     // An edit moves the departure: the queued reminder no longer holds and a new one is queued.
-    const later = format(new TZDate(Date.now() + 4 * 60 * 60 * 1000, "Asia/Kolkata"), "HH:mm");
-    await put(alice, id, { ...trip, departureTime: later }, 1);
+    const later = new TZDate(Date.now() + 4 * 60 * 60 * 1000, "Asia/Kolkata");
+    await put(alice, id, { ...trip, travelDate: format(later, "yyyy-MM-dd"), departureTime: format(later, "HH:mm") }, 1);
     expect(await sendReminder(mine[0][0], send)).toBe("skipped");
     expect(await scheduleReminders({ publish, userId: await userIdOf(alice) })).toBe(1);
 
