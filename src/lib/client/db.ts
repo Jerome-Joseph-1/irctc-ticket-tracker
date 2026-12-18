@@ -51,6 +51,9 @@ db.version(1).stores({
 
 db.version(2).stores({ schedules: "[kind+serviceNumber]" });
 
+// Timetables gained coach position: check every timetable again at the next sync.
+db.version(3).stores({}).upgrade((tx) => tx.table("meta").delete("schedulesCheckedAt"));
+
 export async function getMeta<T>(key: Meta["key"]) {
   return (await db.meta.get(key))?.value as T | undefined;
 }

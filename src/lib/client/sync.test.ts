@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { randomUUID } from "node:crypto";
+import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
 import * as bookingRoute from "@/app/api/v1/bookings/[bookingId]/route";
 import { apiFetch } from "../../../test/api-fetch";
@@ -169,5 +170,15 @@ describe("sync", () => {
     await deleteBooking(id);
     await requestSync();
     expect(await db.schedules.count()).toBe(0);
+  });
+
+  it("checks every timetable again after the upgrade that added coach position", async () => {
+    await db.delete();
+    const old = new Dexie("tickets");
+    old.version(2).stores({ bookings: "id, travelDate", outbox: "++seq, bookingId", files: "sha256, bookingId", meta: "key", schedules: "[kind+serviceNumber]" });
+    await old.table("meta").put({ key: "schedulesCheckedAt", value: Date.now() });
+    old.close();
+    await db.open();
+    expect(await getMeta("schedulesCheckedAt")).toBeUndefined();
   });
 });

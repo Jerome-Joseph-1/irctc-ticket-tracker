@@ -29,6 +29,13 @@
       "when": 1797422004385,
       "tag": "0003_reminder_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797618827645,
+      "tag": "0004_refetch_schedules",
+      "breakpoints": true
     }
   ]
 }
