@@ -171,7 +171,8 @@ Runs on the device. The server never reads PDF content.
 ### Route map
 
 - **Route map** on a ticket and in the Schedules tab shows the whole route on a map (MapLibre) to pan
-  and zoom: the track, every stop with its times on a tap, and the traveller's part in green.
+  and zoom: the track, every stop with its times on a tap, and the traveller's part in green. Zoomed
+  in, the stations the train passes without a stop show in purple.
 - A route is downloaded once and kept. `POST /routes/lookup` gives the track (an encoded polyline)
   and where its places are. The device asks at the next sync after a ticket is added, or when a map
   opens, and again only when its copy is 30 days old. The server keeps one copy per service in

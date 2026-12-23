@@ -5,7 +5,7 @@ import sample from "./fixtures/railradar-12951-route.json";
 const response = z.object({
   data: z.object({
     encodedPolyline: z.string().optional(),
-    stops: z.array(z.object({ code: z.string(), lat: z.number().optional(), lng: z.number().optional() })).default([]),
+    stops: z.array(z.object({ code: z.string(), name: z.string(), lat: z.number().optional(), lng: z.number().optional() })).default([]),
   }),
 });
 
@@ -15,7 +15,7 @@ function toTrack(body: unknown): Track | null {
   if (!encodedPolyline) return null;
   return {
     path: encodedPolyline,
-    places: stops.flatMap(({ code, lat, lng }) => (lat === undefined || lng === undefined ? [] : [{ code, lat, lng }])),
+    places: stops.flatMap(({ code, name, lat, lng }) => (lat === undefined || lng === undefined ? [] : [{ code, name, lat, lng }])),
   };
 }
 

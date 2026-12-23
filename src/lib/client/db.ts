@@ -57,6 +57,9 @@ db.version(3).stores({}).upgrade((tx) => tx.table("meta").delete("schedulesCheck
 
 db.version(4).stores({ routes: "[kind+serviceNumber]" });
 
+// Routes gained the names of places: ask for every route again at the next sync.
+db.version(5).stores({}).upgrade((tx) => tx.table("routes").toCollection().modify({ fetchedAt: new Date(0).toISOString() }));
+
 export async function getMeta<T>(key: Meta["key"]) {
   return (await db.meta.get(key))?.value as T | undefined;
 }

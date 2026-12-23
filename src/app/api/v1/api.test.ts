@@ -431,7 +431,7 @@ describe("routes", () => {
     expect(first.status).toBe(200);
     const { routes } = await first.json();
     expect(routes).toMatchObject([
-      { serviceNumber: "12951", path: expect.any(String), places: expect.arrayContaining([{ code: "ST", lat: expect.any(Number), lng: expect.any(Number) }]) },
+      { serviceNumber: "12951", path: expect.any(String), places: expect.arrayContaining([{ code: "MX", name: "Mahalakshmi", lat: expect.any(Number), lng: expect.any(Number) }]) },
       { serviceNumber: "99999", path: null, places: [] },
     ]);
     expect((await (await ask(bob, body)).json()).routes).toEqual(routes);

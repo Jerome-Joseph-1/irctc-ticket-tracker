@@ -36,7 +36,8 @@ function RouteMap({ schedule, trip, start }: Props) {
     const path = decode(route.path).map(([lat, lng]): Point => [lng, lat]);
     const stops = placeStops(schedule.stops, path, route.places);
     const [from, to] = [board, leave].map((end) => stops.find((s) => s.stop === end)?.at);
-    return { path, stops, yours: from !== undefined && to !== undefined ? ([from, to] as [number, number]) : null };
+    const codes = new Set(schedule.stops.map((s) => s.place.code));
+    return { path, stops, passed: route.places.filter((p) => !codes.has(p.code)), yours: from !== undefined && to !== undefined ? ([from, to] as [number, number]) : null };
   }, [route, schedule, board, leave]);
 
   const positions = useMemo(

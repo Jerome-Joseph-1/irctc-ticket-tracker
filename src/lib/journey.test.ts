@@ -37,7 +37,7 @@ describe("position by the timetable", () => {
   it("takes the first pass at a place the train comes back through", () => {
     const back: Point[] = [[77, 10], [77, 11], [77, 12], [77, 11], [78, 11]];
     const stop = (c: string, seq: number) => ({ seq, place: { code: c }, arrival: null, departure: null, dayOffset: 0 });
-    const places = [{ code: "A", lng: 77, lat: 10 }, { code: "B", lng: 77, lat: 11 }, { code: "C", lng: 77, lat: 12 }, { code: "D", lng: 78, lat: 11 }];
+    const places = [{ code: "A", name: "A", lng: 77, lat: 10 }, { code: "B", name: "B", lng: 77, lat: 11 }, { code: "C", name: "C", lng: 77, lat: 12 }, { code: "D", name: "D", lng: 78, lat: 11 }];
     expect(placeStops(["A", "B", "C", "D"].map(stop), back, places).map((p) => p.at)).toEqual([0, 1, 2, 4]);
   });
 

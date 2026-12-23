@@ -209,4 +209,17 @@ describe("sync", () => {
     await db.open();
     expect(await getMeta("schedulesCheckedAt")).toBeUndefined();
   });
+
+  it("asks for saved routes again after the upgrade that named their stations, and keeps them until then", async () => {
+    await db.delete();
+    const old = new Dexie("tickets");
+    old.version(4).stores({ bookings: "id, travelDate", outbox: "++seq, bookingId", files: "sha256, bookingId", meta: "key", schedules: "[kind+serviceNumber]", routes: "[kind+serviceNumber]" });
+    await old.table("routes").put({ kind: KIND, serviceNumber: "12951", path: "old", places: [{ code: "MX", lat: 19, lng: 72.8 }], fetchedAt: new Date().toISOString() });
+    old.close();
+    await db.open();
+    expect(await db.routes.get([KIND, "12951"])).toMatchObject({ path: "old" });
+    await saveBooking(randomUUID(), KIND, { travelDate: "2099-01-10", serviceNumber: "12951" });
+    await requestSync();
+    expect((await db.routes.get([KIND, "12951"]))!.places).toContainEqual(expect.objectContaining({ code: "MX", name: "Mahalakshmi" }));
+  });
 });

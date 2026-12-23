@@ -495,9 +495,10 @@ export interface components {
             serviceNumber: components["schemas"]["ServiceNumber"];
             /** @description The track from the first stop to the last, as an encoded polyline (precision 5) */
             path: string | null;
-            /** @description Where the places on the route are */
+            /** @description Every place on the route in order, also those the service passes without a stop */
             places: {
                 code: string;
+                name: string;
                 lat: number;
                 lng: number;
             }[];

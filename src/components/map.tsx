@@ -7,6 +7,7 @@ import {
 import { useEffect, useRef } from "react";
 import { MAP_HOST, MAP_STYLE, mapFile, savedProtocol, saveMapAlong } from "@/lib/client/map-cache";
 import { placeName } from "@/lib/client/format";
+import type { Route } from "@/lib/api/schemas";
 import type { PlacedStop, Point } from "@/lib/journey";
 
 setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href);
@@ -14,6 +15,7 @@ addProtocol("saved", savedProtocol);
 
 const GREEN = "#1fa34a";
 const GREY = "#8e8e93";
+const PURPLE = "#8944ab";
 
 const line = (path: Point[]): GeoJSONSourceSpecification => ({
   type: "geojson",
@@ -29,7 +31,7 @@ function plain(layer: LayerSpecification): LayerSpecification[] {
 }
 
 /** The background map with the route on top. Only the route when the background was never downloaded. */
-async function styleOf(path: Point[], stops: PlacedStop[], yours: [number, number] | null): Promise<StyleSpecification> {
+async function styleOf(path: Point[], stops: PlacedStop[], passed: Route["places"], yours: [number, number] | null): Promise<StyleSpecification> {
   const base: StyleSpecification = await mapFile(MAP_STYLE)
     .then((file) => file.json())
     .catch(() => ({ version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#f2f2f7" } }] }));
@@ -42,6 +44,13 @@ async function styleOf(path: Point[], stops: PlacedStop[], yours: [number, numbe
       ...base.sources,
       route: line(path),
       yours: line(yours ? path.slice(yours[0], yours[1] + 1) : path),
+      passed: {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: passed.map(({ name, lng, lat }, i) => ({ type: "Feature", properties: { i, name }, geometry: { type: "Point", coordinates: [lng, lat] } })),
+        },
+      },
       stops: {
         type: "geojson",
         data: {
@@ -59,6 +68,18 @@ async function styleOf(path: Point[], stops: PlacedStop[], yours: [number, numbe
       { ...track, id: "route", source: "route", paint: { "line-color": GREY, "line-width": 3 } },
       { ...track, id: "yours", source: "yours", paint: { "line-color": GREEN, "line-width": 4.5 } },
       {
+        id: "passed",
+        type: "circle",
+        source: "passed",
+        minzoom: 7,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 2, 11, 5],
+          "circle-color": PURPLE,
+          "circle-stroke-color": "#fff",
+          "circle-stroke-width": 1.5,
+        },
+      },
+      {
         id: "stops",
         type: "circle",
         source: "stops",
@@ -66,6 +87,14 @@ async function styleOf(path: Point[], stops: PlacedStop[], yours: [number, numbe
       },
       ...(base.glyphs
         ? [
+            {
+              id: "passed-names",
+              type: "symbol",
+              source: "passed",
+              minzoom: 8,
+              layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-anchor": "left", "text-offset": [0.8, 0] },
+              paint: { "text-color": PURPLE, "text-halo-color": "#fff", "text-halo-width": 2 },
+            } satisfies LayerSpecification,
             {
               id: "stop-names",
               type: "symbol",
@@ -87,19 +116,32 @@ async function styleOf(path: Point[], stops: PlacedStop[], yours: [number, numbe
   };
 }
 
-/** What a tap on a stop shows. Built as nodes, so a name is never read as HTML. */
-function stopCard({ stop }: PlacedStop) {
+/** What a tap on a station shows. Built as nodes, so a name is never read as HTML. */
+function stationCard(name: string, note: string) {
   const card = document.createElement("div");
-  const name = document.createElement("strong");
-  name.textContent = placeName(stop.place);
-  const times = document.createElement("div");
-  times.textContent = [stop.arrival && `Arrives ${stop.arrival}`, stop.departure && `Departs ${stop.departure}`].filter(Boolean).join(" · ");
-  card.append(name, times);
+  const title = document.createElement("strong");
+  title.textContent = name;
+  const line = document.createElement("div");
+  line.textContent = note;
+  card.append(title, line);
   return card;
 }
 
-/** The route on a map to pan and zoom. `yours` is the traveller's part, as indexes in `path`; `trains` glow. */
-export default function RouteMapView({ path, stops, yours, trains }: { path: Point[]; stops: PlacedStop[]; yours: [number, number] | null; trains: Point[] }) {
+const timesOf = ({ stop }: PlacedStop) => [stop.arrival && `Arrives ${stop.arrival}`, stop.departure && `Departs ${stop.departure}`].filter(Boolean).join(" · ");
+
+interface Props {
+  path: Point[];
+  stops: PlacedStop[];
+  /** Stations the train passes without a stop: shown when zoomed in. */
+  passed: Route["places"];
+  /** The traveller's part, as indexes in `path`. */
+  yours: [number, number] | null;
+  /** Where trains should be now. */
+  trains: Point[];
+}
+
+/** The route on a map to pan and zoom. */
+export default function RouteMapView({ path, stops, passed, yours, trains }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapView>(null);
   const dots = useRef<Marker[]>([]);
@@ -120,17 +162,24 @@ export default function RouteMapView({ path, stops, yours, trains }: { path: Poi
     view.addControl(new NavigationControl({ showCompass: false }));
     view.on("click", (e) => {
       const near: [[number, number], [number, number]] = [[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]];
-      const [hit] = view.getLayer("stops") ? view.queryRenderedFeatures(near, { layers: ["stops"] }) : [];
-      const placed = hit && stops[hit.properties.i];
-      if (placed) new Popup({ closeButton: false, offset: 12 }).setLngLat(placed.point).setDOMContent(stopCard(placed)).addTo(view);
+      const hits = view.getLayer("stops") ? view.queryRenderedFeatures(near, { layers: ["stops", "passed"] }) : [];
+      const [nearest] = hits
+        .map(({ layer, properties: { i } }) => {
+          const isStop = layer.id === "stops";
+          const point: Point = isStop ? stops[i].point : [passed[i].lng, passed[i].lat];
+          const card = isStop ? stationCard(placeName(stops[i].stop.place), timesOf(stops[i])) : stationCard(passed[i].name, "The train passes without stopping");
+          return { point, card, away: view.project(point).dist(e.point) };
+        })
+        .sort((a, b) => a.away - b.away);
+      if (nearest) new Popup({ closeButton: false, offset: 12 }).setLngLat(nearest.point).setDOMContent(nearest.card).addTo(view);
     });
-    styleOf(path, stops, yours).then((style) => !closed && view.setStyle(style));
+    styleOf(path, stops, passed, yours).then((style) => !closed && view.setStyle(style));
     saveMapAlong(path).catch(() => {}); // offline: what is saved already has to do
     return () => {
       closed = true;
       view.remove();
     };
-  }, [path, stops, yours]);
+  }, [path, stops, passed, yours]);
 
   useEffect(() => {
     dots.current = trains.map((point) => {
@@ -141,7 +190,7 @@ export default function RouteMapView({ path, stops, yours, trains }: { path: Poi
       return new Marker({ element: dot }).setLngLat(point).addTo(map.current!);
     });
     return () => dots.current.forEach((dot) => dot.remove());
-  }, [trains, path, stops, yours]);
+  }, [trains, path, stops, passed, yours]);
 
   return <div ref={container} className="size-full" />;
 }

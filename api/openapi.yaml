@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Ticket Tracker API
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Backend for an offline-first PWA that stores travel tickets (PDFs), their details, and cached
     timetables. Indian Railways (IRCTC) is the first provider. Other providers (other railways,
@@ -1179,12 +1179,14 @@ components:
           description: The track from the first stop to the last, as an encoded polyline (precision 5)
         places:
           type: array
-          description: Where the places on the route are
+          description: Every place on the route in order, also those the service passes without a stop
           items:
             type: object
-            required: [code, lat, lng]
+            required: [code, name, lat, lng]
             properties:
               code:
+                type: string
+              name:
                 type: string
               lat:
                 type: number
