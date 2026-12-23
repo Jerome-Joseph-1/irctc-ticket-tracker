@@ -197,6 +197,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/routes/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Where several services run, for the route map, in one call
+         * @description The device asks once per service, keeps the answer, and asks again when `fetchedAt` is 30 days
+         *     old. Routes are shared by all users and refreshed from the upstream source at the same age. A
+         *     service the source has no route for comes with a null `path`. One the source cannot answer
+         *     for now is left out; ask again later.
+         */
+        post: operations["lookupRoutes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services": {
         parameters: {
             query?: never;
@@ -459,6 +482,27 @@ export interface components {
         ScheduleLookupResult: {
             schedules: components["schemas"]["Schedule"][];
             missing: components["schemas"]["ServiceNumber"][];
+        };
+        RouteLookup: {
+            kind: components["schemas"]["Kind"];
+            serviceNumbers: components["schemas"]["ServiceNumber"][];
+        };
+        RouteLookupResult: {
+            routes: components["schemas"]["Route"][];
+        };
+        Route: {
+            kind: components["schemas"]["Kind"];
+            serviceNumber: components["schemas"]["ServiceNumber"];
+            /** @description The track from the first stop to the last, as an encoded polyline (precision 5) */
+            path: string | null;
+            /** @description Where the places on the route are */
+            places: {
+                code: string;
+                lat: number;
+                lng: number;
+            }[];
+            /** Format: date-time */
+            fetchedAt: string;
         };
         ServiceEnd: {
             place: components["schemas"]["Place"];
@@ -976,6 +1020,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduleLookupResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    lookupRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteLookup"];
+            };
+        };
+        responses: {
+            /** @description The routes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteLookupResult"];
                 };
             };
             400: components["responses"]["BadRequest"];

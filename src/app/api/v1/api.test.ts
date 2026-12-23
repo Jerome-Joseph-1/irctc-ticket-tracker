@@ -6,6 +6,7 @@ import { apiLimits, bookings } from "@/lib/db/schema";
 import { LIMITS } from "@/lib/rate-limit";
 import * as retention from "../cron/daily/route";
 import * as lookup from "./schedules/lookup/route";
+import * as routeLookup from "./routes/lookup/route";
 import * as places from "./places/route";
 import * as services from "./services/route";
 import * as subscription from "./push/subscription/route";
@@ -14,7 +15,7 @@ import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { WebPushError } from "web-push";
 import { type ReminderMessage, reminderTimes, scheduleReminders, sendReminder } from "@/lib/reminders";
-import { pushSubscriptions } from "@/lib/db/schema";
+import { pushSubscriptions, routes as storedRoutes } from "@/lib/db/schema";
 import { documentKey, readObject } from "@/lib/storage";
 import { params, pdf, request, sha256, signIn } from "../../../../test/api";
 import * as booking from "./bookings/[bookingId]/route";
@@ -417,6 +418,34 @@ describe("schedules", () => {
     expect((await ask(alice, { kind: "rail.in.irctc", services: [{ serviceNumber: "12 951" }] })).status).toBe(400);
     const other = await ask(alice, { kind: "flight", services: [{ serviceNumber: "AI101" }] });
     expect(await other.json()).toEqual({ schedules: [], missing: ["AI101"] });
+  });
+});
+
+describe("routes", () => {
+  const ask = async (cookie: string, body: unknown) =>
+    routeLookup.POST(request("POST", "/routes/lookup", { cookie, body }), params({}));
+
+  it("returns the track and its places, asked upstream once in 30 days", async () => {
+    const body = { kind: "rail.in.irctc", serviceNumbers: ["12951", "99999"] };
+    const first = await ask(alice, body);
+    expect(first.status).toBe(200);
+    const { routes } = await first.json();
+    expect(routes).toMatchObject([
+      { serviceNumber: "12951", path: expect.any(String), places: expect.arrayContaining([{ code: "ST", lat: expect.any(Number), lng: expect.any(Number) }]) },
+      { serviceNumber: "99999", path: null, places: [] },
+    ]);
+    expect((await (await ask(bob, body)).json()).routes).toEqual(routes);
+
+    const old = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+    await db.update(storedRoutes).set({ fetchedAt: old });
+    const [again] = (await (await ask(bob, body)).json()).routes;
+    expect(Date.parse(again.fetchedAt)).toBeGreaterThan(old.getTime());
+  });
+
+  it("rejects malformed lookups and answers nothing for kinds without routes", async () => {
+    expect((await ask(alice, { kind: "rail.in.irctc", serviceNumbers: [] })).status).toBe(400);
+    expect(await (await ask(alice, { kind: "flight", serviceNumbers: ["AI101"] })).json()).toEqual({ routes: [] });
+    expect((await routeLookup.POST(request("POST", "/routes/lookup", { body: {} }), params({}))).status).toBe(401);
   });
 });
 

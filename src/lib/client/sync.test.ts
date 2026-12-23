@@ -32,7 +32,7 @@ const ticket = (text: string) => new Blob([pdf(text)], { type: "application/pdf"
 const blobSha = async (blob: Blob) => sha256(new Uint8Array(await blob.arrayBuffer()));
 
 beforeEach(async () => {
-  await Promise.all([db.bookings, db.outbox, db.files, db.meta, db.schedules].map((t) => t.clear()));
+  await Promise.all([db.bookings, db.outbox, db.files, db.meta, db.schedules, db.routes].map((t) => t.clear()));
   state.cookie = await signIn("sync");
   state.online = true;
 });
@@ -170,6 +170,34 @@ describe("sync", () => {
     await deleteBooking(id);
     await requestSync();
     expect(await db.schedules.count()).toBe(0);
+  });
+
+  it("downloads each route once, keeps it for good and asks again after a month", async () => {
+    const calls: string[] = [];
+    const inner = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      calls.push((input as Request).url);
+      return inner(input, init);
+    };
+    const asked = () => calls.filter((url) => url.endsWith("/routes/lookup")).length;
+    const id = randomUUID();
+    await saveBooking(id, KIND, { travelDate: "2099-01-10", serviceNumber: "12951" });
+    await requestSync();
+    const route = (await db.routes.get([KIND, "12951"]))!;
+    expect(route.path).toBeTruthy();
+    expect(asked()).toBe(1);
+
+    await deleteBooking(id);
+    await requestSync();
+    expect(await db.routes.count()).toBe(1);
+    await saveBooking(id, KIND, { travelDate: "2099-01-10", serviceNumber: "12951" });
+    await requestSync();
+    expect(asked()).toBe(1);
+
+    await db.routes.put({ ...route, fetchedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString() });
+    await requestSync();
+    expect(asked()).toBe(2);
+    globalThis.fetch = inner;
   });
 
   it("checks every timetable again after the upgrade that added coach position", async () => {

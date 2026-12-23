@@ -154,6 +154,37 @@ test.describe("Schedules", () => {
   });
 });
 
+test.describe("Route map", () => {
+  // Without the background map: the route comes from the app's own server.
+  test.beforeEach(({ page }) => page.route("https://tiles.openfreemap.org/**", (route) => route.abort()));
+
+  test("opens from a ticket, zooms and closes", async ({ app: page }) => {
+    await go(page, "Trips");
+    await tripRow(page, "Mumbai Central → New Delhi").first().click();
+    await page.getByRole("button", { name: "Route map" }).click();
+    const map = page.getByRole("dialog", { name: /12951/ });
+    await expect(map.getByRole("region", { name: "Map" })).toBeVisible();
+    await expect(map.getByText("While the train runs, a dot shows", { exact: false })).toBeVisible();
+    await map.getByRole("button", { name: "Zoom in" }).click();
+    await map.getByRole("button", { name: "Zoom out" }).click();
+    await map.getByRole("button", { name: "Close" }).click();
+    await expect(map).toBeHidden();
+    await expectUsable(page);
+  });
+
+  test("shows where a running train should be now", async ({ app: page }) => {
+    await go(page, "Schedules");
+    await page.getByLabel("Train number or name", { exact: true }).fill("12951");
+    await page.getByRole("button", { name: /12951/ }).first().click();
+    await page.clock.setFixedTime(`${day(0)}T20:27:00+05:30`);
+    await page.getByRole("button", { name: "Route map" }).click();
+    await expect(page.getByText("Now between Surat and Vadodara Jn.")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Estimated position of the train" })).toBeInViewport();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  });
+});
+
 test.describe("Archive", () => {
   test("shows past trips and opens one", async ({ app: page }) => {
     await go(page, "Archive");

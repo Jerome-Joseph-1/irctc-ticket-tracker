@@ -194,6 +194,35 @@ body {
   }
 }
 
+/* The route map's train: a glowing dot. Unlayered, to beat the map library's own sheet. */
+.train-dot {
+  width: 18px;
+  height: 18px;
+  border: 3px solid white;
+  border-radius: 9999px;
+  background: var(--color-link);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+}
+.train-dot::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 0 rgb(10 107 224 / 0.6);
+  animation: glow 2s ease-out infinite;
+}
+@keyframes glow {
+  to {
+    box-shadow: 0 0 0 20px rgb(10 107 224 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .train-dot::after {
+    animation: none;
+    box-shadow: 0 0 0 7px rgb(10 107 224 / 0.25);
+  }
+}
+
 /*
  * Round watches (Wear OS): a small, nearly square screen. The phone layout is drawn smaller in a
  * round frame: lists scroll through the middle of the circle, every surface and control is round,

@@ -28,7 +28,7 @@ How the requirements map to screens and the API. Build plan: [plan.md](plan.md).
 3. **Trips.** All bookings in one list. Search (service, place, reference) and filters for Upcoming or Past, Train, and Date (On, After or Before).
 4. **Add ticket.** Choose PDF, then the app reads it.
 5. **Check details.** Travel date (calendar, or DD / MM / YYYY dropdowns), details, travellers. Unsure fields are orange.
-6. **Ticket.** Times, class, reference, travellers with status, **Open Ticket** (offline), and the schedule.
+6. **Ticket.** Times, class, reference, travellers with status, **Open Ticket** (offline), the schedule, and the route on a full-screen map.
 7. **Archive.** Bookings the server keeps after they leave the device.
 
 Look: iOS-native layout (large titles, grouped lists, sheets, tab bar) with a bright palette.

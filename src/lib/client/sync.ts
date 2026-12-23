@@ -62,7 +62,9 @@ async function run() {
     await pull();
     await downloadFiles();
     await purgeFiles();
-    await syncSchedules();
+    const wanted = await wantedServices();
+    await syncSchedules(wanted);
+    for (const [kind, numbers] of wanted) await saveRoutes(kind, [...numbers]);
     await setMeta("lastSyncedAt", new Date().toISOString());
     setStatus("synced");
     setTimeout(() => status === "synced" && setStatus("idle"), 1500);
@@ -262,16 +264,32 @@ export async function downloadAgain() {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Timetables of the services on this device's bookings. One lookup a day sends the etags it has;
- * a service it lacks is asked for at the next sync. Timetables no booking needs are dropped.
- */
-async function syncSchedules() {
+/** Service numbers of the bookings this device holds, by kind. */
+async function wantedServices() {
   const today = todayInIndia();
   const wanted = new Map<string, Set<string>>();
   for (const b of await db.bookings.toArray()) {
     if (b.serviceNumber && keepOnDevice(b, today)) wanted.set(b.kind, (wanted.get(b.kind) ?? new Set()).add(b.serviceNumber));
   }
+  return wanted;
+}
+
+/** Downloads the routes this device lacks and those a month old. Routes are never dropped. */
+export async function saveRoutes(kind: string, serviceNumbers: string[]) {
+  const stored = await db.routes.bulkGet(serviceNumbers.map((n): [string, string] => [kind, n]));
+  const due = serviceNumbers.filter((_, i) => !stored[i] || Date.now() - Date.parse(stored[i].fetchedAt) > 30 * DAY_MS);
+  for (let i = 0; i < due.length; i += 50) {
+    const { data, response } = await api.POST("/routes/lookup", { body: { kind, serviceNumbers: due.slice(i, i + 50) } });
+    check(response);
+    if (data) await db.routes.bulkPut(data.routes);
+  }
+}
+
+/**
+ * Timetables of the services on this device's bookings. One lookup a day sends the etags it has;
+ * a service it lacks is asked for at the next sync. Timetables no booking needs are dropped.
+ */
+async function syncSchedules(wanted: Map<string, Set<string>>) {
   const stored = await db.schedules.toArray();
   await db.schedules.bulkDelete(stored.filter((s) => !wanted.get(s.kind)?.has(s.serviceNumber)).map((s) => [s.kind, s.serviceNumber]));
 

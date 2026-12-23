@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { BookingInput, Place, Schedule, ServiceMatch } from "@/lib/api/schemas";
+import type { BookingInput, Place, Route, Schedule, ServiceMatch } from "@/lib/api/schemas";
 
 /** A piece of text on a PDF page. `y` grows downwards. */
 export interface TextItem {
@@ -17,6 +17,12 @@ export type Timetable = Pick<Schedule, "serviceName" | "runsOn" | "stops">;
 
 /** Server only. A service's timetable, or null when the source does not know it. Throws when the source is down. */
 export type ScheduleSource = (serviceNumber: string) => Promise<Timetable | null>;
+
+/** Where a service runs, as its source gives it. */
+export type Track = Pick<Route, "path" | "places">;
+
+/** Server only. Where a service runs, or null when the source has no route for it. Throws when the source is down. */
+export type RouteSource = (serviceNumber: string) => Promise<Track | null>;
 
 /** Server only. Looks services and places up at the provider's source. Throws when the source is down. */
 export interface Finder {
@@ -38,6 +44,8 @@ export interface Provider {
   parse?: (items: TextItem[]) => ParsedTicket | null;
   /** Loads the timetable source on the server only, so it stays out of the app bundle. */
   schedules?: () => Promise<ScheduleSource>;
+  /** Loads the source of routes for the map, on the server only. */
+  routes?: () => Promise<RouteSource>;
   /** Loads the search for any service's timetable, on the server only. */
   finder?: () => Promise<Finder>;
 }

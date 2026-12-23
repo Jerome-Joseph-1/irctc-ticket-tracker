@@ -53,6 +53,18 @@ export const schedules = pgTable(
   (t) => [primaryKey({ columns: [t.kind, t.serviceNumber] })],
 );
 
+/** Where services run, shared by all users. Null `data`: the source has no route for the service. */
+export const routes = pgTable(
+  "routes",
+  {
+    kind: text("kind").notNull(),
+    serviceNumber: text("service_number").notNull(),
+    data: jsonb("data"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.serviceNumber] })],
+);
+
 /** Fixed-window request counters for the API, one row per user and rule. */
 export const apiLimits = pgTable("api_limits", {
   key: text("key").primaryKey(),

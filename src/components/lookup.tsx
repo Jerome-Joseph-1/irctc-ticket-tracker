@@ -12,6 +12,7 @@ import { dayLabel, dayWord, placeName } from "@/lib/client/format";
 import { useBookings } from "@/lib/client/hooks";
 import { plusDays, todayInIndia } from "@/lib/dates";
 import { providers } from "@/providers";
+import { RouteMapButton } from "./route-map";
 import { Coaches, coachesOf, StopList } from "./schedule";
 import { Icon, Spinner, paths } from "./ui";
 
@@ -95,6 +96,7 @@ function Timetable({ service, from, to, onBack }: { service: ServiceMatch; from?
             <span className="text-[13px] text-secondary">Arr · Dep</span>
           </div>
           <StopList stops={stops} board={board} leave={leave >= 0 ? leave : -1} />
+          <RouteMapButton schedule={schedule} trip={board >= 0 && leave >= 0 ? { board, leave } : undefined} className="mt-1 h-11 rounded-xl bg-grouped text-[17px]" />
         </section>
       ) : (
         <Note loading={isLoading} error={error} empty="This train's timetable isn't available right now." tall />
@@ -146,6 +148,13 @@ function TimetableTable({ service, from, to, trip, onOpen }: { service: ServiceM
             </span>
             <span className="text-xs text-secondary">{runsLabel(runs)}</span>
           </div>
+        )}
+        {schedule && (
+          <RouteMapButton
+            schedule={schedule}
+            trip={board >= 0 && leave >= 0 ? { board, leave } : undefined}
+            className="h-10 rounded-xl bg-grouped px-4 text-[15px] font-semibold"
+          />
         )}
       </div>
       {trip?.travelDate && (

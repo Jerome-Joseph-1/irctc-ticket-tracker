@@ -78,6 +78,7 @@ export interface Provider {
 | `user`, `session`, `account`, `verification` | Owned by Better Auth (`src/lib/db/auth-schema.ts`, generated with `npm run db:auth-schema`) | Google and dev users are rows in `user`. Linked logins live in `account` |
 | `bookings` | `id` (client UUID), `user_id`, `kind`, `version`, `travel_date`, `service_number`, `reference`, `data` (jsonb: generic fields, travellers, details), `document_sha256`, `document_size`, `document_uploaded_at`, `local_purge_on`, `server_delete_on`, `change_seq`, `created_at`, `updated_at`, `deleted_at` | `change_seq` comes from one sequence and is set on every write; it is the `/sync` cursor. Unique `(user_id, document_sha256)` where not deleted. Indexes `(user_id, change_seq)`, `(user_id, travel_date)` |
 | `schedules` | `kind`, `service_number`, `etag`, `data` (jsonb), `fetched_at` | Primary key `(kind, service_number)`. Shared by all users |
+| `routes` | `kind`, `service_number`, `data` (jsonb, null when the source has no route), `fetched_at` | Primary key `(kind, service_number)`. Shared by all users |
 
 R2 object key: `users/<userId>/<sha256>.pdf`. Users never see other users' keys.
 
@@ -167,6 +168,27 @@ Runs on the device. The server never reads PDF content.
   `Finder`; RailRadar answers are cached on the server for a day. Searching needs a network; the
   screen says so when it has none.
 
+### Route map
+
+- **Route map** on a ticket and in the Schedules tab shows the whole route on a map (MapLibre) to pan
+  and zoom: the track, every stop with its times on a tap, and the traveller's part in green.
+- A route is downloaded once and kept. `POST /routes/lookup` gives the track (an encoded polyline)
+  and where its places are. The device asks at the next sync after a ticket is added, or when a map
+  opens, and again only when its copy is 30 days old. The server keeps one copy per service in
+  `routes`, refreshed at the same age, so a train costs one upstream call a month. Signing out
+  removes the device's copies.
+- The background map is OpenFreeMap (OpenStreetMap data, no key). It is asked for straight from the
+  device, so that host sees the area on screen, never ticket details. Opening a map saves the area
+  along the route in Cache Storage (`src/lib/client/map-cache.ts`), about 4 MB for 1,400 km, down to
+  the size of towns. Closer views are saved as they are looked at. Files are asked for again after
+  30 days, and the saved ones serve while that fails. Without any, the route shows on a plain
+  background.
+- A glowing dot shows where the train should be now: between two stops, the share of time passed is
+  the share of the track passed (`src/lib/journey.ts`). It uses the timetable and the clock only, so
+  it works offline and knows nothing of delays; the screen says so. A ticket shows its own run, the
+  Schedules tab every run on its way.
+- Country borders are left out, as the map data draws disputed ones its own way.
+
 ## 10. Reminders
 
 - Web Push (`web-push`, VAPID). On iPhone this needs the app on the Home Screen (iOS 16.4+).
@@ -240,13 +262,14 @@ Each item is one branch, merged into `main` when its checks pass.
 8. Reminders (done): push subscriptions, settings, QStash scheduling, offline banner.
 9. Server retention cron, rate limits, error reporting with personal data scrubbed (done).
 10. Schedules tab (done): look up any train by number, name, or between two stations.
+11. Route map (done): the track, the stops and the train's estimated position, offline too.
 
 **P2: later.**
-11. Native shells (Capacitor) if the web app is not enough.
-12. OCR for scanned tickets, more providers (flights, other railways), swipe to delete.
+12. Native shells (Capacitor) if the web app is not enough.
+13. OCR for scanned tickets, more providers (flights, other railways), swipe to delete.
 
 **P3: parked.**
-13. Share a PDF to the app. Android works through the manifest share target; iOS needs a native
+14. Share a PDF to the app. Android works through the manifest share target; iOS needs a native
     shell with a share extension, since an iOS web app cannot appear in the share sheet.
 
 ## 14. Open questions

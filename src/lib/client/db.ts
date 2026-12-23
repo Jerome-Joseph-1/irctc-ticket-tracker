@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable, type Table } from "dexie";
-import type { Booking, BookingInput, Schedule } from "@/lib/api/schemas";
+import type { Booking, BookingInput, Route, Schedule } from "@/lib/api/schemas";
 
 /** Changed fields of a booking. `null` clears a field. */
 export type Patch = Omit<BookingInput, "kind">;
@@ -40,6 +40,7 @@ export const db = new Dexie("tickets") as Dexie & {
   files: EntityTable<StoredFile, "sha256">;
   meta: EntityTable<Meta, "key">;
   schedules: Table<Schedule, [string, string]>;
+  routes: Table<Route, [string, string]>;
 };
 
 db.version(1).stores({
@@ -53,6 +54,8 @@ db.version(2).stores({ schedules: "[kind+serviceNumber]" });
 
 // Timetables gained coach position: check every timetable again at the next sync.
 db.version(3).stores({}).upgrade((tx) => tx.table("meta").delete("schedulesCheckedAt"));
+
+db.version(4).stores({ routes: "[kind+serviceNumber]" });
 
 export async function getMeta<T>(key: Meta["key"]) {
   return (await db.meta.get(key))?.value as T | undefined;

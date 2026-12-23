@@ -1,7 +1,8 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import useSWR from "swr";
 import { db, type LocalBooking } from "./db";
-import { syncStatus } from "./sync";
+import { saveRoutes, syncStatus } from "./sync";
 
 const byTime = (a: LocalBooking, b: LocalBooking) =>
   `${a.travelDate ?? "9999"}${a.departureTime ?? ""}`.localeCompare(`${b.travelDate ?? "9999"}${b.departureTime ?? ""}`);
@@ -20,6 +21,13 @@ export const useSyncStatus = () => useSyncExternalStore(syncStatus.subscribe, sy
 /** The timetable kept on this device for a booking's service, if any. */
 export const useSchedule = (kind: string, serviceNumber: string | null | undefined) =>
   useLiveQuery(async () => (serviceNumber ? (await db.schedules.get([kind, serviceNumber])) ?? null : null), [kind, serviceNumber]);
+
+/** Where a service runs, from this device. Downloaded first when the device lacks it. */
+export function useRoute(kind: string, serviceNumber: string) {
+  const { error, isLoading } = useSWR(["route", kind, serviceNumber], () => saveRoutes(kind, [serviceNumber]));
+  const route = useLiveQuery(() => db.routes.get([kind, serviceNumber]), [kind, serviceNumber]);
+  return { route, error, isLoading };
+}
 
 const wide = "(min-width: 1024px)";
 const onWide = (change: () => void) => {

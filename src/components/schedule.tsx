@@ -7,6 +7,7 @@ import type { LocalBooking } from "@/lib/client/db";
 import { placeName } from "@/lib/client/format";
 import { useSchedule } from "@/lib/client/hooks";
 import { plusDays } from "@/lib/dates";
+import { RouteMapButton } from "./route-map";
 import { Card } from "./ui";
 
 /** Index of the first stop matching a place's code, or -1. */
@@ -23,7 +24,9 @@ export function useStops(booking: LocalBooking | undefined) {
   const mine = board >= 0 && leave > board;
   // The order the train has where the traveller boards: it can change where the train reverses.
   const coaches = stops[mine ? board : 0]?.coaches ?? [];
-  return { schedule, stops, board, leave, mine, coaches };
+  // The date the service starts its run: the traveller may board on a later day of it.
+  const start = mine && booking.travelDate ? plusDays(booking.travelDate, -stops[board].dayOffset) : null;
+  return { schedule, stops, board, leave, mine, coaches, start };
 }
 
 /** The traveller's coaches, from each traveller's latest status. */
@@ -96,7 +99,7 @@ export function ScheduleCard({ booking }: { booking: LocalBooking }) {
   const found = useStops(booking);
   const [all, setAll] = useState(false);
   if (!found) return null;
-  const { stops, board, leave, mine } = found;
+  const { schedule, stops, board, leave, mine, start } = found;
   const shown = mine && !all ? stops.slice(board, leave + 1) : stops;
   const nextDay = mine ? shown.find((stop) => stop.dayOffset > stops[board].dayOffset) : undefined;
   return (
@@ -114,6 +117,7 @@ export function ScheduleCard({ booking }: { booking: LocalBooking }) {
           </button>
         )}
       </span>
+      <RouteMapButton schedule={schedule} trip={mine ? { board, leave } : undefined} start={start} className="mt-1 h-10 rounded-xl bg-grouped text-[15px] font-semibold" />
     </section>
   );
 }
@@ -124,10 +128,8 @@ export function Schedule({ booking }: { booking: LocalBooking }) {
   const [all, setAll] = useState(false);
   if (!found) return null;
 
-  const { schedule, stops, board, leave, mine } = found;
+  const { schedule, stops, board, leave, mine, start } = found;
   const shown = mine && !all ? stops.slice(board, leave + 1) : stops;
-  // The service's start date, so each stop can show its weekday when it falls on another day.
-  const start = mine && booking.travelDate ? plusDays(booking.travelDate, -stops[board].dayOffset) : null;
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -147,6 +149,7 @@ export function Schedule({ booking }: { booking: LocalBooking }) {
         {shown.map((stop) => {
           const index = stops.indexOf(stop);
           const yours = !mine || (index >= board && index <= leave);
+          // A stop shows its weekday when it falls on another day.
           const date = start ? plusDays(start, stop.dayOffset) : null;
           return (
             <div key={stop.seq} className={`flex min-h-11 items-center gap-2 ${yours ? "" : "text-secondary"}`}>
@@ -162,6 +165,7 @@ export function Schedule({ booking }: { booking: LocalBooking }) {
           );
         })}
       </Card>
+      <RouteMapButton schedule={schedule} trip={mine ? { board, leave } : undefined} start={start} className="h-[52px] rounded-[14px] bg-white text-[17px]" />
       <span className="px-1 text-[13px] text-secondary">
         Timetable updated {format(parseISO(schedule.fetchedAt), "d MMM")}. Platforms and delays can change on the day.
       </span>

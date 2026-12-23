@@ -66,6 +66,14 @@ export type ScheduleLookup = z.infer<typeof scheduleLookup>;
 export type Schedule = S["Schedule"];
 export type ScheduleLookupResult = S["ScheduleLookupResult"];
 
+export const routeLookup = z.strictObject({
+  kind,
+  serviceNumbers: z.array(serviceNumber).min(1).max(50),
+}) satisfies z.ZodType<S["RouteLookup"]>;
+
+export type RouteLookup = z.infer<typeof routeLookup>;
+export type Route = S["Route"];
+
 const query = z.string().trim().min(2).max(60);
 const placeCode = z.string().trim().min(1).max(8);
 

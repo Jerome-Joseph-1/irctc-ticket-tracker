@@ -5,6 +5,7 @@ import * as document from "@/app/api/v1/bookings/[bookingId]/document/route";
 import * as uploadUrl from "@/app/api/v1/bookings/[bookingId]/document/upload-url/route";
 import * as complete from "@/app/api/v1/bookings/[bookingId]/document/complete/route";
 import * as lookup from "@/app/api/v1/schedules/lookup/route";
+import * as routeLookup from "@/app/api/v1/routes/lookup/route";
 
 type Handler = (req: Request, ctx: { params: Promise<{ bookingId: string }> }) => Promise<Response>;
 
@@ -16,6 +17,7 @@ const routes: [RegExp, Record<string, Handler>][] = [
   [/^\/bookings\/([^/]+)\/document\/upload-url$/, uploadUrl as unknown as Record<string, Handler>],
   [/^\/bookings\/([^/]+)\/document\/complete$/, complete as unknown as Record<string, Handler>],
   [/^\/schedules\/lookup$/, lookup as unknown as Record<string, Handler>],
+  [/^\/routes\/lookup$/, routeLookup as unknown as Record<string, Handler>],
 ];
 
 const realFetch = globalThis.fetch;
