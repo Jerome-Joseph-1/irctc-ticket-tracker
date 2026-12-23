@@ -55,6 +55,9 @@ async function checkTicket(page: Page) {
   await expect(page.getByText("Test Passenger").first()).toBeVisible();
   // Coach position from the timetable, with the travellers' coach counted from the engine.
   await expect(page.getByText("B4 is coach 6 from the engine.", { exact: false }).first()).toBeVisible();
+  // Arrival and departure at a stop on the way.
+  await expect(page.getByText("21:06", { exact: true })).toBeVisible();
+  await expect(page.getByText("21:16", { exact: true })).toBeVisible();
   await expectUsable(page);
   // A short laptop screen, so the desktop ticket has to scroll too.
   const size = page.viewportSize()!;
@@ -144,6 +147,9 @@ test.describe("Schedules", () => {
     await page.getByRole("button", { name: /New Delhi/ }).click();
     await page.getByRole("button", { name: /12951/ }).first().click();
     await expect(page.getByText("Vadodara Jn", { exact: true })).toBeVisible();
+    // Arrival and departure at the station searched from.
+    await expect(page.getByText("19:43", { exact: true })).toBeVisible();
+    await expect(page.getByText("19:48", { exact: true })).toBeVisible();
     await expectUsable(page);
   });
 });

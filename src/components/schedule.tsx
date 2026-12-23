@@ -70,7 +70,7 @@ export function Coaches({ coaches, yours = [] }: { coaches: string[]; yours?: st
   );
 }
 
-/** Stops with arrival and departure times; the `board` and `leave` stops (indexes in `stops`, or -1) in bold. */
+/** Stops with arrival and departure times; the `board` and `leave` stops (indexes in `stops`, or -1), and the time that matters at each, in bold. */
 export function StopList({ stops, shown = stops, board, leave }: { stops: Timetable["stops"]; shown?: Timetable["stops"]; board: number; leave: number }) {
   return (
     <div className="flex flex-col">
@@ -82,8 +82,8 @@ export function StopList({ stops, shown = stops, board, leave }: { stops: Timeta
             {i < shown.length - 1 && <span className="absolute top-5 -bottom-3.5 left-1.5 w-0.5 bg-[#bfe6cc]" />}
             <span className={`relative size-3.5 rounded-full border-2 ${yours ? "border-brand bg-brand" : "border-[#c7c7cc] bg-white"}`} />
             <span className={`truncate text-[15px] ${yours ? "font-bold" : ""}`}>{placeName(stop.place)}</span>
-            <span className="text-right text-sm text-secondary tabular-nums">{index === board ? "—" : (stop.arrival ?? "—")}</span>
-            <span className={`text-right text-sm tabular-nums ${yours ? "font-bold" : ""}`}>{index === leave ? "—" : (stop.departure ?? "—")}</span>
+            <span className={`text-right text-sm tabular-nums ${index === leave ? "font-bold" : "text-secondary"}`}>{stop.arrival ?? "—"}</span>
+            <span className={`text-right text-sm tabular-nums ${index === board ? "font-bold" : index === leave ? "text-secondary" : ""}`}>{stop.departure ?? "—"}</span>
           </div>
         );
       })}
@@ -140,14 +140,18 @@ export function Schedule({ booking }: { booking: LocalBooking }) {
         )}
       </div>
       <Card className="px-4 py-1.5">
+        <div className="flex gap-2 pt-1.5 text-xs font-semibold text-secondary">
+          <span className="w-12">Arrives</span>
+          <span className="w-12">Departs</span>
+        </div>
         {shown.map((stop) => {
           const index = stops.indexOf(stop);
           const yours = !mine || (index >= board && index <= leave);
-          const time = index === leave || !stop.departure ? stop.arrival : stop.departure;
           const date = start ? plusDays(start, stop.dayOffset) : null;
           return (
-            <div key={stop.seq} className={`flex min-h-11 items-center gap-3 ${yours ? "" : "text-secondary"}`}>
-              <span className={`w-12 text-[17px] tabular-nums ${index === board || index === leave ? "font-bold" : ""}`}>{time ?? ""}</span>
+            <div key={stop.seq} className={`flex min-h-11 items-center gap-2 ${yours ? "" : "text-secondary"}`}>
+              <span className={`w-12 text-[17px] tabular-nums ${index === leave ? "font-bold" : "text-secondary"}`}>{stop.arrival ?? "—"}</span>
+              <span className={`w-12 text-[17px] tabular-nums ${index === board ? "font-bold" : index === leave ? "text-secondary" : ""}`}>{stop.departure ?? "—"}</span>
               <span className="relative flex h-11 w-3 justify-center">
                 <span className={`absolute inset-y-0 w-0.5 ${yours ? "bg-brand" : "bg-separator"} ${stop === stops[0] ? "top-1/2" : ""} ${stop === stops.at(-1) ? "bottom-1/2" : ""}`} />
                 <span className={`relative mt-[18px] size-2 rounded-full ${yours ? "bg-brand" : "bg-separator"}`} />

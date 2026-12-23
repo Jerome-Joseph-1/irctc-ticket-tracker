@@ -158,8 +158,8 @@ Runs on the device. The server never reads PDF content.
   it can change where a train reverses. The Ticket screen shows it at the boarding station with the
   travellers' coaches marked; the Schedules tab shows it too. It rides in the same cached
   timetable, so it costs no extra calls.
-- The Ticket screen shows the traveller's stops, with all stops one tap away. The ticket's own
-  departure and arrival stay as printed.
+- The Ticket screen shows the traveller's stops with arrival and departure times, with all stops one
+  tap away. The ticket's own departure and arrival stay as printed.
 - **Schedules tab.** Anyone can look up a train that is not on their tickets: by number or name
   (`GET /services?q=`), or among the trains between two stations (`GET /services?from=&to=`, with
   stations from `GET /places?q=`). Picking one fetches its timetable through
